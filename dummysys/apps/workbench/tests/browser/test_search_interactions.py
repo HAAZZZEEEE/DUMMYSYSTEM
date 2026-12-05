@@ -3,6 +3,34 @@ from browser_fixture import A, B, BrowserCase, expect
 
 
 class SearchInteractionTests(BrowserCase):
+    def test_header_popovers_cover_the_showcase_header(self):
+        self.page.set_viewport_size({'width': 1012, 'height': 701})
+        self.page.emulate_media(reduced_motion='reduce')
+        self.application.save_preferences({'sidebar_width': 640})
+        self.page.reload()
+        self.project()
+
+        for field, panel in (('#project-search', '#quick-popover'), ('#global-search', '#search-popover')):
+            with self.subTest(panel=panel):
+                self.page.locator(field).click()
+                popover = self.page.locator(panel)
+                expect(popover).to_be_visible()
+                try:
+                    hit = popover.evaluate('''panel => {
+                        const bounds = panel.getBoundingClientRect();
+                        const header = document.querySelector('.sidebar-header').getBoundingClientRect();
+                        const left = Math.max(bounds.left, header.left);
+                        const right = Math.min(bounds.right, header.right);
+                        const top = Math.max(bounds.top, header.top);
+                        const bottom = Math.min(bounds.bottom, header.bottom);
+                        if (left >= right || top >= bottom) return 'no overlap';
+                        const element = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+                        return panel.contains(element) ? panel.id : element?.outerHTML.slice(0, 200);
+                    }''')
+                    self.assertEqual(hit, panel[1:])
+                finally:
+                    self.page.keyboard.press('Escape')
+
     def test_file_result_opens_parent_and_previews_text(self):
         (self.docs[A] / '项目报告.md').write_text('# 文件搜索预览', encoding='utf-8')
         self.project()

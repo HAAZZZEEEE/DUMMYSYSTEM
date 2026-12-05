@@ -103,6 +103,8 @@
 .app-actions #btn-settings { margin-left: 0; }
 
 .workspace-layout {
+  /* Keep panel headers and sticky controls below the app-header dropdowns. */
+  isolation: isolate;
   display: flex;
   flex: 1;
   min-width: 0;

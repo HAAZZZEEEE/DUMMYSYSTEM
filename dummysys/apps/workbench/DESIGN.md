@@ -131,6 +131,9 @@ radio options in a shallow pill track. Shortcut reference opens on demand.
   a broader or narrower scope than the actual API operation.
 - Search and quick jump retain keyboard navigation, clear selected results,
   Escape dismissal and reliable destination context.
+- Top-bar dropdowns overlay the workspace panels, including their sticky
+  headers and controls. Native popovers and modal dialogs use the browser's
+  top layer.
 - Prefer existing native button/input/dialog/popover semantics and tested
   modules. A new dependency requires a concrete benefit to the requested task.
 - Managed action feedback must cover loading, success, error and recovery.
