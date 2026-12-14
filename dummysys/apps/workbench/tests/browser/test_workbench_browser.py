@@ -209,6 +209,26 @@ class WorkbenchBrowserTests(BrowserCase):
         expect(self.page.get_by_test_id("copy-target")).to_be_visible()
         self.ready(SPECIAL)
 
+    def test_workbench_logo_opens_github_and_keeps_workspace(self):
+        repository = "https://github.com/HAAZZZEEEE/DUMMYSYSTEM"
+        self.page.context.route(repository, lambda route: route.fulfill(body="DUMMYSYS"))
+        logo = self.page.get_by_role("link", name="打开 DUMMYSYS GitHub 项目首页")
+        overview_url = self.page.url
+        with self.page.expect_popup() as popup:
+            logo.press("Enter")
+        expect(popup.value).to_have_url(repository)
+        popup.value.close()
+        expect(self.page).to_have_url(overview_url)
+
+        self.project()
+        self.enter(SPECIAL)
+        directory_url = self.page.url
+        with self.page.expect_popup() as popup:
+            logo.click()
+        expect(popup.value).to_have_url(repository)
+        popup.value.close()
+        expect(self.page).to_have_url(directory_url)
+
     def test_page_declares_served_workbench_icon(self):
         self.project()
         icon = self.page.locator('link[rel="icon"]')

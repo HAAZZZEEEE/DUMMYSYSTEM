@@ -53,13 +53,11 @@
   color: var(--ink);
   letter-spacing: -.025em;
 }
-.brand #btn-logo-home {
+.brand-link {
   flex: none;
   width: 28px;
   height: 28px;
-  padding: 0;
 }
-.brand #btn-logo-home:disabled { opacity: 1; }
 .brand strong { font-size: 16px; font-weight: 650; }
 .workspace-name {
   min-width: 0;

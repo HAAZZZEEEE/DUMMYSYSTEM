@@ -117,31 +117,6 @@ catch { document.querySelector('#isolation').textContent = '隔离成功'; }
         expect(self.frame.locator('h1')).to_have_text('项目自己的子页面')
         self.assertIn('root_id=homepage', self.page.url)
 
-    def test_logo_opens_current_project_homepage(self):
-        self.prepare()
-        logo = self.page.get_by_role('button', name='进入当前项目首页')
-        expect(logo).to_be_disabled()
-
-        self.select_home()
-        self.page.get_by_role('tab', name='项目内容', exact=True).click()
-        self.ready()
-        self.enter(SPECIAL)
-        logo.click()
-        self.home_ready()
-        self.page.go_back()
-        self.ready(SPECIAL)
-
-        self.page.locator(f'[data-testid="project-link"][data-id="{B}"]').click()
-        expect(self.page.get_by_test_id('default-homepage')).to_contain_text('项目 B')
-        self.page.get_by_role('tab', name='项目内容', exact=True).click()
-        self.ready(project=B)
-        logo.focus()
-        logo.press('Enter')
-        expect(self.page.get_by_test_id('default-homepage')).to_contain_text('项目 B')
-
-        self.page.get_by_test_id('home').click()
-        expect(logo).to_be_disabled()
-
     def test_tabs_preserve_directory_and_history_and_reload(self):
         self.prepare()
         self.select_home()
