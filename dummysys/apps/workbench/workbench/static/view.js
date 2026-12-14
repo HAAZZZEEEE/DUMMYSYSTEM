@@ -33,6 +33,7 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
   const stageScroll = $('project-navigation');
   stageScroll.append(navPanel.host);
   const homeTab = $('btn-project-home'), contentTab = $('btn-project-content');
+  const logoHome = $('btn-logo-home');
   const showcaseToggle = $('btn-showcase-toggle'), filesToggle = $('btn-files-toggle');
   const content = $('project-content');
   const crumbs = $('crumbs');
@@ -161,6 +162,7 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
   function syncBrowserMode(state, home) {
     const project = !!state.target?.project_id;
     const hasHomepage = project;
+    logoHome.disabled = !project;
     $('project-mode').classList.toggle('hidden', !project || (!hasHomepage && !state.roots.length));
     homeTab.classList.toggle('hidden', !hasHomepage);
     homeTab.setAttribute('aria-selected', String(home));
@@ -455,7 +457,10 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
       'btn-show-projects': 'panel', 'btn-files-toggle': 'list', 'btn-preview-toggle': 'preview',
       'btn-showcase-toggle': 'panel', 'btn-project-home': 'home', 'btn-project-content': 'folder',
     })) $(id).prepend(icon(glyph));
-    homeTab.onclick = () => { if (nav.state.target?.root_id !== 'homepage') nav.go(nav.rootTarget('homepage')); };
+    homeTab.onclick = logoHome.onclick = () => {
+      if (nav.state.target?.root_id === 'homepage') setMobileView('browser');
+      else nav.go(nav.rootTarget('homepage'));
+    };
     contentTab.onclick = () => {
       const destination = nav.contentTarget();
       if (destination && nav.state.target?.root_id === 'homepage') nav.go(destination);

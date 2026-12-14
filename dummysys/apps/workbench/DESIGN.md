@@ -125,6 +125,9 @@ radio options in a shallow pill track. Shortcut reference opens on demand.
 
 ## Navigation and actions
 
+- The top-left Workbench logo opens the current project's homepage. It is
+  disabled when no project is selected. The workspace Home button returns to
+  the workspace overview.
 - Preserve keyboard-operable separators, file-list and preview toggling, focus
   mode and selection persistence when changing the layout.
 - Show a report icon in the task toolbar for the project archive index and
