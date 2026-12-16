@@ -138,6 +138,28 @@ export function createTaskView(nav, actions, flash, ptr) {
     nav.go(target(value));
   }
 
+  function runTools(run) {
+    const tools = document.createElement('div');
+    tools.className = 'tv-run-tools';
+    if (run.model_archive) {
+      const button = mark(document.createElement('button'), 'run-archive', run.model_archive);
+      button.type = 'button';
+      button.className = 'tv-run-archive';
+      button.textContent = 'HTML';
+      button.title = '打开模型运行档案（HTML）';
+      button.setAttribute('aria-label', `${button.title}：${runTitle(run)}`);
+      button.disabled = nav.state.loading;
+      button.onclick = async (event) => {
+        event.stopPropagation();
+        button.disabled = true;
+        try { await actions.open(run.model_archive, 'system_open'); }
+        finally { button.disabled = nav.state.loading; }
+      };
+      tools.append(button);
+    }
+    return tools;
+  }
+
   function row(spec) {
     // spec: {id, testid, target, title, meta, info, onActivate, depth, classes}
     const line = document.createElement('div');
@@ -303,8 +325,7 @@ export function createTaskView(nav, actions, flash, ptr) {
           onActivate: () => go(run.target, run),
         });
         line.prepend(statusMark(run.status));
-        const tools = document.createElement('div');
-        tools.className = 'tv-run-tools';
+        const tools = runTools(run);
         // 仍从各自的 Run 触发原有状态迁移与操作。
         for (const t of RUN_TRANSITIONS[run.status] || []) {
           const btn = document.createElement('button');
@@ -355,7 +376,9 @@ export function createTaskView(nav, actions, flash, ptr) {
       { id: 'delete-run', label: '删除', disabled: true, reason: '孤立运行缺 task_id，无法治理' },
     ]);
     runMenu.disabled = nav.state.loading;
-    line.append(runMenu);
+    const tools = runTools(run);
+    tools.append(runMenu);
+    line.append(tools);
     actions.bindContextMenu(line, runMenu);
     return line;
   }

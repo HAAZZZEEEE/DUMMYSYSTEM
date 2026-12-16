@@ -324,6 +324,18 @@
 .tv-run-tools { display: flex; align-items: center; gap: 1px; justify-self: end; }
 .task-view .more-btn, .tv-run-tools .tv-status-btn { flex: none; margin: 0; height: 24px; }
 .task-view .more-btn { width: 26px; }
+.tv-run-archive {
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  background: var(--accent-surface);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tv-run-archive:hover { border-color: currentColor; }
 .task-view .tv-row:focus-visible,
 .task-view .tv-task-head:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: -2px; }
 .task-view .tv-archive { margin: 9px 4px 0; padding-bottom: 2px; }

@@ -127,6 +127,9 @@ radio options in a shallow pill track. Shortcut reference opens on demand.
 
 - Preserve keyboard-operable separators, file-list and preview toggling, focus
   mode and selection persistence when changing the layout.
+- A Run with a local model archive has a compact HTML button beside its menu.
+  Open the report externally without selecting the row. Omit the button when
+  the report is absent.
 - Main actions belong to their current project/location. Do not visually imply
   a broader or narrower scope than the actual API operation.
 - Search and quick jump retain keyboard navigation, clear selected results,

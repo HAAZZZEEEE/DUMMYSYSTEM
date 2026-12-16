@@ -393,6 +393,41 @@ class ListDirectoryTest(unittest.TestCase):
         self.assertEqual(len(self.catalog.list_projects()['projects']), 1)
         self.assertFalse((self.ws / 'r/proj/专题').exists())
 
+    def test_run_archive_requires_its_own_regular_page(self):
+        root = self.ws / "r/proj"
+        runs = root / "[task 1][20261020]验证" / "runs"
+        for i, run_id in enumerate((PID_B, PID_C, "../other", None)):
+            write_json(runs / str(i) / "run.json", {"run_id": run_id})
+        archive = root / "model-archive"
+        page = archive / PID_B / "index.html"
+        page.parent.mkdir(parents=True)
+        (archive / "index.html").touch()
+        (archive / PID_C / "index.html").mkdir(parents=True)
+        (root / "other").mkdir()
+        (root / "other/index.html").touch()
+
+        def targets():
+            rows = self.catalog.list_project_nav(PID_A)["tasks"][0]["runs"]
+            return [row["model_archive"] for row in rows if "model_archive" in row]
+
+        self.assertEqual(targets(), [])
+        page.touch()
+        self.assertEqual(targets(), [{"project_id": PID_A, "root_id": "resources",
+                                      "relative_path": f"model-archive/{PID_B}/index.html"}])
+        page.unlink()
+        self.assertEqual(targets(), [])
+
+    def test_run_archive_ignores_linked_directory(self):
+        root = self.ws / "r/proj"
+        write_json(root / "runs/sample/run.json", {"run_id": PID_B})
+        archive = root / "model-archive"
+        archive.mkdir()
+        (self.root / "index.html").touch()
+        if not _create_dir_link(archive / PID_B, self.root):
+            self.skipTest("无法创建目录链接")
+        run = self.catalog.list_project_nav(PID_A)["orphan_runs"][0]
+        self.assertNotIn("model_archive", run)
+
     def test_entries_natural_numeric_order(self):
         # 任务目录序号按数值比较：2 在 11 之前，不能得到 11/12/13/1 的字符串序。
         self._make([], dirs=["[task 1]甲", "[task 11]乙", "[task 12]丙", "[task 2]丁"])

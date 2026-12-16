@@ -1,7 +1,10 @@
 """项目导航两组渲染、双视图切换与主区双栏预览。"""
 from __future__ import annotations
 
+from pathlib import Path
+
 from browser_fixture import A, B, BrowserCase, expect
+from tests.helpers import write_json
 
 TASK = "[task 1][20260921]工作台需求"
 TASK_B = "[task 2][20260922]无运行任务"
@@ -47,6 +50,35 @@ class NavPreviewTests(BrowserCase):
         (orphan / "run.json").write_text(
             '{"schema_version":1,"run_id":"orphan-1","title":"孤立运行","status":"failed"}',
             encoding="utf-8")
+
+    def test_optional_run_archive_opens_without_navigation(self):
+        self._build_tasks()
+        root = self.ws / "runtime/project_src/项目 A"
+        run_id = "12345678-abcd-4123-8234-56789abcdef0"
+        write_json(root / TASK / "runs" / RUN_1 / "run.json",
+                   {"run_id": run_id, "status": "completed", "title": "首轮验证"})
+        self.project()
+        buttons = self.page.get_by_test_id("run-archive")
+        expect(buttons).to_have_count(0)
+        page = root / "model-archive" / run_id / "index.html"
+        page.parent.mkdir(parents=True)
+        page.write_text("<h1>首轮验证</h1>", encoding="utf-8")
+        self.page.locator("#btn-project-refresh").click()
+        expect(buttons).to_have_count(1)
+        row = self.target_locator("run-node", TASK + "/runs/" + RUN_1, root="resources")
+        button = row.get_by_role("button", name="打开模型运行档案（HTML）：首轮验证")
+        expect(button).to_be_enabled()
+        self.page.get_by_test_id("nav-panel").screenshot(path=str(self.output / "run-archive.png"))
+        with self.page.expect_response(lambda r: r.url.endswith("/open")) as response:
+            button.press("Enter")
+        self.assertTrue(response.value.ok)
+        self.assertEqual([e["action"] for e in self.opener.events()], ["system_open"])
+        self.assertEqual(Path(self.opener.events()[0]["target"]), page)
+        self.ready()
+        page.unlink()
+        self.page.locator("#btn-project-refresh").click()
+        expect(buttons).to_have_count(0)
+        expect(row).to_be_visible()
 
     def test_two_groups_and_declared_filtering(self):
         self._build_tasks()

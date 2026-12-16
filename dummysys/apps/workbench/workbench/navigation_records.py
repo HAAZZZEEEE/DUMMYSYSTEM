@@ -1,12 +1,23 @@
 """导航读取投影：Task/Run 配对、管理状态和孤立记录，不持有业务状态副本。"""
 from pathlib import Path
 import re
+import stat
 from . import metadata
 from dummysys_core.operations import native_path
 
 TASK_PATTERN = re.compile(r"\[task ([1-9]\d*)\]\[(\d{8})\](.+)")
 RUN_PATTERN = re.compile(r"\[(\d{8}-\d{6})\](.+)")
+RUN_ID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 NAV_HIDDEN_FILES = frozenset({'README.md','AGENTS.md'})
+
+
+def _plain_entry(path: Path, check) -> bool:
+    """档案仅识别原位目录和普通文件，不跟随链接或 Windows 重解析点。"""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return not getattr(info, "st_reparse_tag", 0) and check(info.st_mode)
 
 
 class NavigationRecords:
@@ -184,4 +195,18 @@ class NavigationRecords:
             record["docs_missing"] = record["docs"] is None
             tasks.append(record)
         tasks.sort(key=lambda r: (r["date"], r["task_number"], r["name"]))
+        if resources_path and _plain_entry(resources_path / "model-archive", stat.S_ISDIR):
+            for task in tasks:
+                self._attach_archives(resources_path, task["runs"])
+            self._attach_archives(resources_path, orphans)
         return tasks, orphans, hidden
+
+    @staticmethod
+    def _attach_archives(resources_path: Path, runs: list[dict]) -> None:
+        for run in runs:
+            run_id = run["run_id"]
+            if run["deleted"] or not run_id or not RUN_ID.fullmatch(run_id):
+                continue
+            folder = resources_path / "model-archive" / run_id
+            if _plain_entry(folder, stat.S_ISDIR) and _plain_entry(folder / "index.html", stat.S_ISREG):
+                run["model_archive"] = {**run["target"], "relative_path": f"model-archive/{run_id}/index.html"}
