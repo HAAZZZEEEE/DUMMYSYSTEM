@@ -1,5 +1,34 @@
 # 工作台验证
 
+## 后台验收
+
+先在独立的开发 Python 环境安装配套 core、CLI 和当前 Workbench（含 dev、desktop 可选依赖）。Windows 使用 Edge 与 WebView2 Runtime，macOS 使用 WebKit 和同一 Python 环境的 `python -m playwright install chromium`。在源码目录也可用 `python -m workbench` 代替 `workbench`。设置 WORKBENCH_TEST_OUTPUT 指向仓库外的 Run 目录，或用 --output 指定，缺省使用系统临时目录。
+
+```sh
+workbench verify --isolated --json
+workbench test ui --scenario refresh --json
+workbench test native --scenario reconnect --json
+```
+
+先跑受影响的单元、接口和契约用例，再执行 verify。它按顺序运行以下两组，test 可单独重试，每组默认 all。每次使用新目录、合成项目、动态回环端口和独立浏览数据。仅操作本轮创建的服务与子进程。环境缺失、超时、检查缺失或断言失败均不能通过。查看输出目录的 report.json、分组日志和 UI 截图。异常日志仅保留类型和栈位置，避免记录一次性启动地址。
+
+| 组 | 场景 | 通过条件 |
+| --- | --- | --- |
+| ui | navigation、refresh、reconnect | 打开项目和目录，新增文件后点击刷新并重载，清除测试会话得到 401，确认断线，重新认证并读到新实例数据。检查页面异常和 HTTP 错误。 |
+| native | startup、reconnect、upgrade | 隐藏的 WKWebView 或 WebView2 加载实际页面，确认会话身份和项目内容，断线后用同一视图连接新实例，模拟版本变化检查重启提示字段，释放视图。 |
+
+两个 reconnect 场景均由夹具发起新认证，不能据此宣称产品重连按钮、自动恢复或旧进程退出已通过。原生测试使用独立宿主，尚需分别实测打包宿主、平台窗口生命周期和真实升级。前台像素、焦点、系统菜单与键鼠行为需单列，经用户明确同意才能做桌面验收。
+
+最后如需诊断日用实例，显式指定配置。以下命令无启动、激活或修复动作。
+
+```sh
+workbench inspect --config <配置文件> --json
+workbench windows --config <配置文件> --json
+workbench health --deep --config <配置文件> --json
+```
+
+inspect 返回后端、运行版本、窗口与失配 PID，windows 只返回窗口部分。只有在同一安装路径下才对比运行版本与当前文件，其他情况下 restart_required 为 null。新版原生宿主约每 5 秒采集一次页面初始化与会话状态，写入自身 state/windows 的独立记录。核验 PID、进程创建时间、用户及实例身份。macOS 的 native_ready 表示进程身份匹配，Windows 还核对窗口句柄。旧版、浏览器模式或超过 20 秒的观测按未知处理。health 默认仅查后端，--deep 还要求有窗口、无残留且所有窗口状态明确健康。退出码 0 表示检查通过，1 表示失败，2 表示使用或配置错误。不要因未知状态自动重启日用应用。
+
 ## 每次变更的双平台检查
 
 遵循 [默认双平台开发规则](../../../../docs/development.md#默认双平台开发)，先按变化选择相关验证，不因开发机是 Windows 或 macOS 而省略另一平台的影响审查。
