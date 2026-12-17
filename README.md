@@ -168,6 +168,16 @@ Project / Task / Run 让信息有了归属和检索路径，但随着记录增�
 
 空间看板按项目呈现资源占用，机器档案汇总已登记的设备信息及最近核查结果。项目状态、执行记录与资源概览共同构成工作区的全局视图。
 
+## 生成模型运行档案
+
+在源码仓库根目录用 Python 3.11+ 即可生成离线报告，无需联网、安装依赖或启动 Workbench。以下命令在当前用户目录下新建合成示例，已有同名目录会保留并提示更换路径。
+
+~~~sh
+python -I -B .agents/skills/model-run-archive/scripts/archive.py --demo "~/dummysys-archive-demo"
+~~~
+
+换成 `--run "<已结束的 Run 目录>"` 即可处理真实记录。工具按 Run 归属生成项目索引和详情。Workbench 自动显示已有页面的报告图标。Windows 可用 `py -3.13`，macOS 可用 `python3`。详见[使用说明与归档规范](.agents/skills/model-run-archive/README.md)和[可独立复制的技能](.agents/skills/model-run-archive/SKILL.md)。
+
 ## 适合谁使用
 
 - **使用 Agent 的开发者**：区分可维护源码与执行产物，保留开发任务的背景、决策和验证记录。

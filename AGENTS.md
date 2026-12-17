@@ -4,6 +4,8 @@
 
 在 DUMMYSYSTEM 仓库开发时，默认在 `main` 完成修改与相关验证，随后自行语义提交并推送到 `origin/main`，无需用户另说“提交”“推送”或“合并 main”。不要为普通修改额外创建分支或把只推任务分支作为交付；用户当次指定其他分支、要求暂缓或只分析时优先。此约定仅适用于本仓库。每次提交遵循 [语义提交与推送规范](docs/commits.md)：标题采用 `type(scope): 中文动作与结果`，有不兼容变化时使用 `type(scope)!:`；一个提交只表达一个可独立说明的目的，正文记录动机、验证及影响边界。核对暂存范围，保留其他任务改动；推送前检查远端与全部待发送提交，完成后验证 `origin/main` 的提交身份。
 
+**模型运行归档。** 需要生成或补录可选的模型运行报告时，按 [model-run-archive](.agents/skills/model-run-archive/SKILL.md) 操作。只使用用户指定的工作区与已结束 Run，保留原件，生成物不进入源码仓库。
+
 **更新。** 用户在本仓库要求「更新」「升级」时，按 [更新指南](docs/update.md) 执行到切换验收或恢复完成。新安装按 [INSTALL.md](INSTALL.md) 执行。
 
 修改 CLI/core 时进入 dummysys-cli，修改 Workbench 时进入 dummysys/apps/workbench；两者通过可安装包连接。

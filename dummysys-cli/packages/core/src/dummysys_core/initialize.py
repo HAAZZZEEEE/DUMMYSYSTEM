@@ -84,6 +84,7 @@ Project/Task/Run 结构通过 CLI 修改；分析正文按职责编辑。保留�
                 "源码、测试和构建声明进入独立代码仓库；机器绑定通过 repo bind 登记。\n\n"
                 "dmy_vault 保存当前可读正文：20-知识、30-项目、80-附件、99-收件箱。"
                 "runtime 保存本机配置、缓存、环境和证据；项目资源按 runtime/project_src 配对。\n\n"
+                "项目资源下的 model-archive/ 可保存模型运行索引和按 Run ID 生成的阅读页，原始证据保留在 Run。\n\n"
                 "一个事实维护一个权威正文，其余链接。普通专题不因目录存在而建立 Task/Run。"
                 "工作约定、CLI 受管操作和校验共同治理；范围声明不是操作系统权限隔离。"), encoding="utf-8")
             rules["protocol"].write_text(_note("项目与任务执行规范",
@@ -91,6 +92,8 @@ Project/Task/Run 结构通过 CLI 修改；分析正文按职责编辑。保留�
                 "更新时用最新 --if-version。同一写入重试沿用 request_id，新意图生成新 ID。\n\n"
                 "Run 先 create，实际执行开始后 start，结束后 finish。completed 必须有 exit-code=0、结果和证据；"
                 "失败保留原 Run，重试新建 Run。Run 完成不代表质量验收或公开发布。\n\n"
+                "模型运行档案是可选交付件。计时和 Run 结束后可用 model-run-archive 技能离线生成。"
+                "历史补录仅使用当时的记录。生成页面不改变执行状态或验收结论，外发前单独脱敏。\n\n"
                 "context --task <ID> --section reading --json 提供可选阅读入口，不注入会话、不替代授权。"
                 "命令契约通过 capabilities --command 查询。交付更新 Task 当前摘要和直接入口，随后 check。\n\n"
                 "改名、移动、归档先 dry-run，再凭 if-plan、if-version 提交；保留 Obsidian 链接更新检查。"), encoding="utf-8")

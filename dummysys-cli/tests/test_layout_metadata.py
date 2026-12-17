@@ -5,6 +5,21 @@ import unittest
 from dummysys_core.initialize import initialize
 from dummysys_core.validation.layout import validate
 
+class ModelArchiveTest(unittest.TestCase):
+    def test_archive_is_an_optional_project_directory_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "workspace"
+            initialize(root)
+            archive = root / "runtime/project_src/00-Playground/model-archive"
+            self.assertFalse(archive.exists())
+            archive.touch()
+            self.assertTrue(any("model-archive" in issue for issue in validate(root)))
+            archive.unlink()
+            archive.mkdir()
+            (archive / "index.html").touch()
+            self.assertEqual(validate(root), [])
+
+
 class FinderMetadataTest(unittest.TestCase):
     def test_only_plain_ds_store_files_are_ignored(self):
         with tempfile.TemporaryDirectory() as directory:
