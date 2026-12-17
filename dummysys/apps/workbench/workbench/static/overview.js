@@ -33,7 +33,7 @@ function dateLabel(value) {
   return Number.isNaN(date.getTime()) ? '时间未记录' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export function createOverview(nav) {
+export function createOverview(nav, session, flash) {
   const storage = createStorage(nav);
   const host = document.getElementById('overview');
   let version = 0, controller, lastGeneration = -1;
@@ -76,25 +76,18 @@ export function createOverview(nav) {
     return card;
   }
   function render() { return measure('overview', renderContent); }
+  let syncVisibility;
+  session.subscribe(() => syncVisibility?.());
   function renderContent() {
     host.replaceChildren();
-    const hero = node('header', 'ov-hero');
-    const intro = node('div');
-    intro.append(node('span', 'ov-kicker', 'DUMMYSYS · 工作空间'), node('h2', '', '把每一步，放回全景。'),
-      node('p', 'ov-muted', '项目是版图，任务是方向，执行留下足迹。'));
+    const toolbar = node('header', 'ov-toolbar');
+    const options = node('details', 'ov-options');
+    const choices = node('div', 'ov-choices');
+    options.append(node('summary', 'btn ghost', '首页内容'), choices);
     const refresh = node('button', 'btn ghost ov-refresh', '↻ 刷新沙盘');
     refresh.type = 'button'; refresh.onclick = load;
-    hero.append(intro, refresh); host.append(hero);
+    toolbar.append(options, refresh); host.append(toolbar);
 
-    const metrics = node('div', 'ov-metrics');
-    for (const [key, title, detail] of [['projects', '项目版图', '未归档、未删除项目'],
-      ['open_tasks', '待推进任务', '未归档且尚未结束'], ['running', '运行中记录', '按 Run 登记状态'],
-      ['runs', '执行足迹', '含项目内归档记录']]) {
-      const metric = node('div', 'ov-metric');
-      metric.append(node('span', 'ov-metric-label', title), node('strong', '', number(data.totals[key])), node('small', 'ov-muted', detail));
-      metrics.append(metric);
-    }
-    host.append(metrics);
     const inventory = data.server_inventory;
     const servers = node('section', 'ov-panel ov-servers');
     servers.setAttribute('aria-label', '服务器档案');
@@ -110,7 +103,7 @@ export function createOverview(nav) {
     host.append(storagePanel); storage.render();
     const layout = node('div', 'ov-layout');
     const board = node('section', 'ov-board');
-    board.append(heading('01 / 项目沙盘', '正在展开的版图', `${data.projects.length} 个项目`));
+    board.append(heading('项目沙盘', '项目列表', `${data.projects.length} 个项目`));
     const filters = node('div', 'ov-filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', '沙盘筛选');
     for (const [key, label] of [['all', '全部'], ['open', '有待推进'], ['running', '有运行中记录']]) {
       const button = node('button', 'ov-filter', label); button.type = 'button';
@@ -134,7 +127,7 @@ export function createOverview(nav) {
     board.append(legend);
     const rail = node('aside', 'ov-rail');
     const usage = node('section', 'ov-panel ov-usage'); usage.dataset.testid = 'overview-usage';
-    usage.append(heading('02 / 命令热度', '调用 TOP 5', '累计'));
+    usage.append(heading('命令热度', '调用 TOP 5', '累计'));
     if (data.usage.available) {
       const calls = node('div', 'ov-calls'); calls.append(node('strong', '', number(data.usage.total_calls)), node('span', 'ov-muted', '次 CLI 调用'));
       usage.append(calls);
@@ -150,7 +143,7 @@ export function createOverview(nav) {
       usage.append(node('p', 'ov-footnote', data.usage.total_calls ? `从 ${dateLabel(data.usage.started_at)} 启用后累计；查询统计不计数。` : '统计已就绪，执行命令后这里会出现排行。'));
     } else usage.append(node('p', 'ov-empty', data.usage.message));
     const attention = node('section', 'ov-panel');
-    attention.append(heading('03 / 留意一下', '等待下一步', `${data.attention_total} 项`));
+    attention.append(heading('任务', '等待下一步', `${data.attention_total} 项`));
     for (const item of data.attention) {
       const button = node('button', 'ov-attention'); button.type = 'button';
       button.append(state(item.status), node('strong', '', item.title), node('small', 'ov-muted', `${item.project_title} · #${item.number}`));
@@ -160,7 +153,7 @@ export function createOverview(nav) {
     rail.append(usage, attention); layout.append(board, rail); host.append(layout);
 
     const recent = node('section', 'ov-panel ov-recent');
-    recent.append(heading('04 / 执行足迹', '最近发生', '按创建时间'));
+    recent.append(heading('执行记录', '最近执行', '按创建时间'));
     const list = node('div', 'ov-activity');
     for (const run of data.recent_runs) {
       const button = node('button', 'ov-activity-row'); button.type = 'button';
@@ -171,6 +164,48 @@ export function createOverview(nav) {
     }
     if (!data.recent_runs.length) list.append(node('p', 'ov-empty', '第一条执行记录会成为这里的起点。'));
     recent.append(list); host.append(recent);
+    const sections = [
+      ['servers', '服务器档案', servers], ['storage', '存储空间', storagePanel],
+      ['projects', '项目沙盘', board], ['usage', '命令热度', usage],
+      ['attention', '等待下一步', attention], ['recent', '最近执行', recent],
+      ['pinned_locations', '固定目录'], ['recent_locations', '最近访问'],
+    ];
+    const empty = node('p', 'ov-empty', '已隐藏全部内容，可在「首页内容」中重新勾选。');
+    host.append(empty);
+    const controls = new Map();
+    for (const [key, title] of sections) {
+      const label = node('label');
+      const input = node('input');
+      controls.set(key, input);
+      input.type = 'checkbox';
+      input.onchange = async () => {
+        const visible = input.checked;
+        input.disabled = true;
+        try {
+          await session.save(prefs => {
+            const hidden = new Set(prefs.overview_hidden);
+            if (visible) hidden.delete(key); else hidden.add(key);
+            return { overview_hidden: [...hidden] };
+          });
+        } catch (error) {
+          syncVisibility();
+          flash(`首页内容保存失败：${error.message}`);
+        } finally { input.disabled = false; }
+      };
+      label.append(input, title);
+      choices.append(label);
+    }
+    syncVisibility = () => {
+      const hidden = new Set(session.preferences.overview_hidden);
+      for (const [key, , panel] of sections) {
+        controls.get(key).checked = !hidden.has(key);
+        if (panel) panel.hidden = hidden.has(key);
+      }
+      rail.hidden = usage.hidden && attention.hidden;
+      layout.hidden = board.hidden && rail.hidden;
+      empty.hidden = sections.some(([key]) => !hidden.has(key));
+    };
+    syncVisibility();
     const footer = node('footer', 'ov-footer');
     footer.append(node('span', '', '来自当前治理记录 · 运行中不代表进程实时存活'), node('span', '', `快照更新 ${dateLabel(data.updated_at)}`));
     host.append(footer);

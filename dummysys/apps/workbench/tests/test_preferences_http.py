@@ -3,6 +3,12 @@ from tests.test_web import WebTestBase
 
 
 class PreferencesHTTPTests(WebTestBase):
+    def test_overview_rejects_unknown_or_duplicate_sections(self):
+        headers = {'X-CSRF-Token': self._session()}
+        for value in (['other'], ['usage', 'usage'], 'servers'):
+            response = self.client.patch('/api/v1/preferences', json={'overview_hidden': value}, headers=headers)
+            self.assertEqual(response.status_code, 400)
+
     def test_etag_if_match_conflict_and_retry_preserve_fields(self):
         csrf = self._session()
         response = self.client.get('/api/v1/preferences')

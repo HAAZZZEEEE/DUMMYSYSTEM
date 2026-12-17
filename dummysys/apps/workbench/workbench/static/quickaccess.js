@@ -116,6 +116,7 @@ export function createQuickAccess(nav, session, flash) {
       ['pinned_locations', '固定目录', '还没有固定目录。进入目录后点击图钉即可固定。'],
       ['recent_locations', '最近访问', '还没有访问记录。从左侧先选择一个项目。'],
     ]) {
+      if (session.preferences.overview_hidden?.includes(field)) continue;
       const section = document.createElement('section');
       section.className = 'access-section';
       const title = document.createElement('h3');

@@ -2,7 +2,7 @@
 import json
 import re
 
-from browser_fixture import A, B, SPECIAL, DEEP, BrowserCase, expect
+from tests.browser.browser_fixture import A, B, SPECIAL, DEEP, BrowserCase, expect
 
 
 class QuickAccessTests(BrowserCase):
@@ -57,7 +57,8 @@ class QuickAccessTests(BrowserCase):
         search.fill("项目 B")
         expect(self.page.get_by_test_id("quick-result")).to_have_count(1)
         search.press("Enter")
-        self.ready(project=B)
+        expect(self.page.locator("#project-title")).to_have_text("项目 B")
+        expect(self.page.get_by_role('tab', name='项目首页')).to_have_attribute('aria-selected', 'true')
         expect(popover).not_to_have_class(re.compile(r"\bopen\b"))
         self.page.locator("#btn-quick-switch").click()
         search.fill(SPECIAL)
@@ -147,6 +148,8 @@ class QuickAccessTests(BrowserCase):
         expect(other.locator("#app")).to_be_visible()
         self.assertNotIn("#", other.url)
         other.locator(f'[data-testid="project-link"][data-id="{B}"]').click()
+        expect(other.locator("#project-title")).to_have_text("项目 B")
+        other.get_by_role('tab', name='项目内容').click()
         other.wait_for_function("project => new URL(location.href).searchParams.get('project_id') === project", arg=B)
         expect(other.locator("#dir-view")).to_have_attribute("aria-busy", "false")
         other.locator('[data-testid="directory-entry"]').filter(has_text=SPECIAL).click()

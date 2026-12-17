@@ -125,6 +125,11 @@ radio options in a shallow pill track. Shortcut reference opens on demand.
 
 ## Navigation and actions
 
+- The workspace overview starts with section visibility and refresh controls.
+  Omit introductory slogans and aggregate metric cards. Show all eight sections
+  by default, persist visibility in workspace preferences and keep the controls
+  reachable even when every section is hidden.
+
 - The top-left Workbench logo opens the DUMMYSYS GitHub repository in a
   separate browser tab, regardless of the current project. The workspace Home
   button returns to the workspace overview.

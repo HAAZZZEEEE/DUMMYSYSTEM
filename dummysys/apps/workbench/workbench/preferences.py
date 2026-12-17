@@ -27,7 +27,7 @@ class Preferences:
                 'pinned_locations': [], 'recent_locations': [], 'sidebar_width': None,
                 'preview_width': None, 'preview_visible': True, 'task_view': 'indent', 'actor': 'workbench',
                 'density': 'comfortable', 'directory_columns': [], 'directory_column_order': [], 'nav_sort': 'default',
-                'homepage_pins': {}, 'homepage_overrides': {}}
+                'overview_hidden': [], 'homepage_pins': {}, 'homepage_overrides': {}}
 
     @staticmethod
     def _location(value: dict) -> dict:
@@ -53,10 +53,10 @@ class Preferences:
                 if isinstance(saved, dict) and saved.get('task_view') not in ('indent', 'cards'):
                     saved = {key: value for key, value in saved.items() if key != 'task_view'}
                 if isinstance(saved, dict):
-                    for key in ('directory_columns', 'directory_column_order'):
+                    for key in ('directory_columns', 'directory_column_order', 'overview_hidden'):
                         if key in saved:
                             try:
-                                self._directory_columns(saved[key])
+                                self._validate({key: saved[key]})
                             except InvalidTarget:
                                 saved.pop(key)
                 data.update(self._validate(saved))
@@ -141,6 +141,13 @@ class Preferences:
                 out[key] = value
             elif key in ('directory_columns', 'directory_column_order'):
                 out[key] = Preferences._directory_columns(value)
+            elif key == 'overview_hidden':
+                allowed = ('servers', 'storage', 'projects', 'usage', 'attention', 'recent',
+                           'pinned_locations', 'recent_locations')
+                if (not isinstance(value, list) or len(value) > len(allowed)
+                        or any(item not in allowed for item in value) or len(set(value)) != len(value)):
+                    raise InvalidTarget('首页隐藏区块必须是有效且不重复的区块列表')
+                out[key] = value
             elif key == 'nav_sort':
                 if value not in ('default', 'name', 'name_desc', 'newest', 'oldest'):
                     raise InvalidTarget('不支持的导航排序方式')

@@ -126,6 +126,37 @@ class OverviewBrowserTests(BrowserCase):
         expect(self.page.locator('.ov-project')).to_have_count(2)
         expect(self.page.locator('.ov-ranking li')).to_have_count(2)
 
+    def test_overview_sections_persist_and_recover(self):
+        page = self.page
+        expect(page.locator('.ov-hero, .ov-metrics')).to_have_count(0)
+        options = page.locator('.ov-options summary')
+        options.click()
+        choices = page.locator('.ov-choices input')
+        expect(choices).to_have_count(8)
+        for checkbox in choices.all():
+            expect(checkbox).to_be_checked()
+            checkbox.uncheck()
+            expect(checkbox).to_be_enabled()
+        expect(page.get_by_text('已隐藏全部内容', exact=False)).to_be_visible()
+        page.reload()
+        page.get_by_role('button', name='回到首页', exact=True).click()
+        expect(page.get_by_text('已隐藏全部内容', exact=False)).to_be_visible()
+        options.click()
+        projects = page.get_by_role('checkbox', name='项目沙盘')
+        projects.check()
+        expect(projects).to_be_enabled()
+        expect(page.locator('#quick-home .access-section')).to_have_count(0)
+        expect(page.locator('.ov-board')).to_be_visible()
+        expect(page.locator('.ov-rail')).to_be_hidden()
+        self.assertTrue(page.locator('.ov-board').evaluate('(e) => e.offsetWidth === e.parentElement.clientWidth'))
+        page.screenshot(path=str(self.output / 'overview-choices.png'))
+        page.set_viewport_size(dict(width=390, height=850))
+        page.get_by_role('checkbox', name='固定目录').check()
+        expect(page.locator('#quick-home .access-section')).to_have_count(1)
+        expect(page.locator('#quick-home')).to_contain_text('固定目录')
+        self.assertTrue(page.locator('.ov-toolbar').evaluate('(e) => e.scrollWidth <= e.clientWidth + 1'))
+        page.screenshot(path=str(self.output / 'overview-small.png'))
+
     def test_filters_project_navigation_and_return(self):
         self.page.get_by_role('button', name='有待推进', exact=True).click()
         expect(self.page.locator('.ov-project')).to_have_count(1)
