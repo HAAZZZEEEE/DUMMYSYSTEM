@@ -106,3 +106,56 @@ def run(webview, window, lifecycle, record, icon):
         stopped.set()
         channel.stop_server()
         watcher.join(timeout=2)
+
+
+def test_view(tmp):
+    """A non-activating, non-persistent WebKit view in a disposable worker."""
+    import AppKit
+    import Foundation
+    import WebKit
+
+    class BackgroundView:
+        def __enter__(self):
+            app = AppKit.NSApplication.sharedApplication()
+            if not app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyProhibited):
+                raise RuntimeError('cannot prohibit activation')
+            config = WebKit.WKWebViewConfiguration.alloc().init()
+            config.setWebsiteDataStore_(WebKit.WKWebsiteDataStore.nonPersistentDataStore())
+            self.web = WebKit.WKWebView.alloc().initWithFrame_configuration_(
+                AppKit.NSMakeRect(0, 0, 1320, 850), config)
+            self.panel = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                self.web.frame(), AppKit.NSWindowStyleMaskBorderless, AppKit.NSBackingStoreBuffered, False)
+            self.panel.setReleasedWhenClosed_(False)
+            self.panel.setContentView_(self.web)
+            return self
+
+        def pump(self, seconds):
+            Foundation.NSRunLoop.currentRunLoop().runUntilDate_(
+                Foundation.NSDate.dateWithTimeIntervalSinceNow_(seconds))
+
+        def load(self, url):
+            self.web.loadRequest_(Foundation.NSURLRequest.requestWithURL_(
+                Foundation.NSURL.URLWithString_(url)))
+
+        def evaluate(self, script):
+            import json
+            answer = []
+
+            def callback(value, error):
+                answer.append(None if error or not value else json.loads(value))
+
+            self.web.evaluateJavaScript_completionHandler_('JSON.stringify('+script+')', callback)
+            for _ in range(100):
+                self.pump(.03)
+                if answer:
+                    return answer[0]
+            raise RuntimeError('WebKit did not respond')
+
+        def __exit__(self, *args):
+            self.web.stopLoading()
+            if self.panel.isVisible():
+                raise RuntimeError('test window became visible')
+            self.panel.close()
+            self.web = None
+
+    return BackgroundView()

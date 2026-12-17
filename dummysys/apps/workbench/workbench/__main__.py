@@ -191,7 +191,21 @@ def main(argv=None) -> int:
     p = sub.add_parser("uninstall-shortcuts", parents=[common], help="仅撤销安装清单且目标匹配的快捷方式")
     p.set_defaults(func=cmd_uninstall_shortcuts)
 
+    from .inspection import command
+    for name in ("inspect", "windows", "health"):
+        p = sub.add_parser(name, parents=[common], help="只读检查实例和窗口")
+        p.add_argument("--json", action="store_true")
+        if name == "health":
+            p.add_argument("--deep", action="store_true")
+        p.set_defaults(func=command)
+
+    from .verification import register
+    register(sub)
     args = parser.parse_args(argv)
+    if args.command in ("verify", "test"):
+        if getattr(args, "config", None):
+            parser.error("隔离验证不接受日用配置")
+        return args.func(args)
     if not getattr(args, "config", None):
         # 从配置示例推断：doctor 无 config 时先报错，引导显式传入
         parser.error("缺少 --config，请传入配置文件绝对路径")

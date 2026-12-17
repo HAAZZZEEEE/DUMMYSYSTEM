@@ -65,4 +65,6 @@ def show(config: dict, instance_id: str) -> None:
 
     window.events.shown += shown
     window.events.closed += closed
+    from .inspection import observe
+    observe(window, lifecycle.instance.state, window_record)
     backend.run(webview, window, lifecycle, window_record, icon)

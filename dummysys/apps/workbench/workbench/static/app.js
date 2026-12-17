@@ -67,4 +67,8 @@ session.bootstrap().then(async (catalog) => {
   view.show();
   void deleted.reload();
   await initial;
-}).catch(fatal);
+  document.documentElement.dataset.workbenchReady = 'true';
+}).catch(error => {
+  document.documentElement.dataset.workbenchReady = 'false';
+  fatal(error);
+});
