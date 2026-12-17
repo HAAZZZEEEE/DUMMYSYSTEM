@@ -18,6 +18,7 @@ from .dmy import DmyError
 from .release_info import release_info
 from .tracing import trace
 from .homepage import Homepage
+from .archive import Archive
 
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
 MAX_CONTENT_LENGTH = 256 * 1024
@@ -223,6 +224,14 @@ def create_app(application: Application, instance: dict, token_provider=None,
         grant = homepage.resolve(project_id)
         if grant is None:
             raise FileNotFoundError('该项目未配置首页')
+        return page_url(grant, grant["entry"])
+
+    @app.get('/api/v1/model-archive')
+    def model_archive():
+        grant = Archive(application.catalog, request.args.get('project_id'), request.args.get('relative_path'))
+        return page_url(grant, grant.entry)
+
+    def page_url(grant, entry):
         with lock:
             now = time.monotonic()
             for key in [k for k, (_, expiry) in page_grants.items() if expiry <= now]:
@@ -231,7 +240,7 @@ def create_app(application: Application, instance: dict, token_provider=None,
                 page_grants.pop(next(iter(page_grants)))
             capability = secrets.token_urlsafe(32)
             page_grants[capability] = (grant, now + 12 * 3600)
-        return result({'url': f'/project-pages/{capability}/{quote(grant["entry"])}'})
+        return result({'url': f'/project-pages/{capability}/{quote(entry)}'})
 
     @app.get('/project-pages/<capability>/<path:relative>')
     def project_page_asset(capability, relative):
@@ -239,8 +248,16 @@ def create_app(application: Application, instance: dict, token_provider=None,
             entry = page_grants.get(capability)
         if not entry or entry[1] <= time.monotonic():
             return failure('FORBIDDEN', '页面访问已失效，请刷新项目首页', 403)
-        path = homepage.asset(entry[0], relative)
         source = f'http://{host}:{expected_origin[2]}/project-pages/{capability}/'
+        if isinstance(entry[0], Archive):
+            path = entry[0].asset(relative)
+            mime = {'.html': 'text/html', '.mp4': 'video/mp4'}.get(path.suffix.lower(), 'text/plain')
+            response = send_file(path, mimetype=mime, conditional=True)
+            response.headers['Content-Security-Policy'] = (
+                f"sandbox; default-src 'none'; style-src 'unsafe-inline'; media-src {source}; "
+                "base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+            return response
+        path = homepage.asset(entry[0], relative)
         rendered = homepage.render_reference(entry[0], relative, path, source)
         response = app.response_class(rendered, mimetype='text/html') if rendered is not None else send_file(path)
         response.headers['Content-Security-Policy'] = (

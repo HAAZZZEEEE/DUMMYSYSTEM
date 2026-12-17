@@ -2,7 +2,7 @@
 import { api, mark, target } from './api.js';
 import { icon } from './icons.js';
 
-export function createNavPanel(nav, session, actions, tree, taskView, flash) {
+export function createNavPanel(nav, session, actions, tree, taskView, flash, showArchive) {
   const host = mark(document.createElement('div'), 'nav-panel');
   host.className = 'nav-panel';
   const toolbar = document.createElement('div');
@@ -88,6 +88,7 @@ export function createNavPanel(nav, session, actions, tree, taskView, flash) {
   syncToggle();
   host.addEventListener('nav-expand-state', syncToggle);
 
+  let archiveButton;
   async function loadNav(force = false) {
     const targetState = nav.state.target;
     const nextProject = targetState?.project_id || null;
@@ -99,6 +100,7 @@ export function createNavPanel(nav, session, actions, tree, taskView, flash) {
     projectId = nextProject;
     summary.textContent = projectId ? '加载中…' : '';
     summary.removeAttribute('title');
+    archiveButton?.remove();
     taskView.setMap(null);
     if (changedProject) {
       query.value = '';
@@ -111,6 +113,13 @@ export function createNavPanel(nav, session, actions, tree, taskView, flash) {
     try {
       const data = await api(`nav?project_id=${encodeURIComponent(projectId)}`, { signal: controller.signal });
       if (!valid()) return;
+      if (data.model_archive) {
+        archiveButton = toolButton({
+          id: 'project-archive', label: '查看项目模型运行档案索引', iconName: 'report',
+          onClick: () => showArchive(data.model_archive, archiveButton),
+        });
+        tools.prepend(archiveButton);
+      }
       const tasks = data.tasks || [];
       const orphans = data.orphan_runs || [];
       const runs = [...tasks.flatMap((task) => task.runs || []), ...orphans];
@@ -134,6 +143,7 @@ export function createNavPanel(nav, session, actions, tree, taskView, flash) {
   }
 
   nav.subscribe(() => {
+    if (archiveButton) archiveButton.disabled = nav.state.loading;
     void loadNav();
   });
 

@@ -325,8 +325,11 @@
 .task-view .more-btn, .tv-run-tools .tv-status-btn { flex: none; margin: 0; height: 24px; }
 .task-view .more-btn { width: 26px; }
 .tv-run-archive {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
   height: 24px;
-  padding: 0 5px;
+  padding: 0;
   border: 1px solid var(--panel-edge);
   border-radius: 6px;
   background: var(--accent-surface);
@@ -336,6 +339,11 @@
   cursor: pointer;
 }
 .tv-run-archive:hover { border-color: currentColor; }
+.tv-run-archive svg { width: 16px; height: 16px; }
+.content.reading-archive .main-pane, .content.reading-archive #content-navigation { display: none; }
+.archive-pane { display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--parchment); }
+#archive-close { align-self: start; margin: 4px 12px 8px; }
+.archive-pane iframe { border: 0; width: 100%; flex: 1; min-height: 0; background: white; }
 .task-view .tv-row:focus-visible,
 .task-view .tv-task-head:focus-visible { outline: 2px solid var(--accent-focus); outline-offset: -2px; }
 .task-view .tv-archive { margin: 9px 4px 0; padding-bottom: 2px; }

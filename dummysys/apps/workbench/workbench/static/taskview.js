@@ -35,7 +35,7 @@ const shortDate = (value) => {
   return /^\d{8}$/.test(digits) ? `${digits.slice(4, 6)}-${digits.slice(6, 8)}` : '';
 };
 
-export function createTaskView(nav, actions, flash, ptr) {
+export function createTaskView(nav, actions, flash, ptr, showArchive) {
   const host = mark(document.createElement('div'), 'task-view');
   host.className = 'task-view';
   host.dataset.taskView = 'indent';
@@ -145,15 +145,13 @@ export function createTaskView(nav, actions, flash, ptr) {
       const button = mark(document.createElement('button'), 'run-archive', run.model_archive);
       button.type = 'button';
       button.className = 'tv-run-archive';
-      button.textContent = 'HTML';
-      button.title = '打开模型运行档案（HTML）';
+      button.append(icon('report'));
+      button.title = '查看模型运行档案';
       button.setAttribute('aria-label', `${button.title}：${runTitle(run)}`);
       button.disabled = nav.state.loading;
-      button.onclick = async (event) => {
+      button.onclick = (event) => {
         event.stopPropagation();
-        button.disabled = true;
-        try { await actions.open(run.model_archive, 'system_open'); }
-        finally { button.disabled = nav.state.loading; }
+        showArchive(run.model_archive, button);
       };
       tools.append(button);
     }

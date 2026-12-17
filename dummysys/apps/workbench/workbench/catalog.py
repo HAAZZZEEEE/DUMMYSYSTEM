@@ -394,7 +394,8 @@ class Catalog:
         tasks, orphans, hidden = self._scan_tasks(project_id, docs, resources)
         return {"project_id": project_id, "tasks": [task for task in tasks if not task.get("deleted")],
                 "deleted_tasks": [task for task in tasks if task.get("deleted")], "orphan_runs": [run for run in orphans if not run.get("deleted")],
-                "nav_hidden": hidden, "roots": public_roots}
+                "nav_hidden": hidden, "roots": public_roots,
+                "model_archive": self.navigation.archive_index(project_id, resources)}
 
     @_synchronized
     def list_deleted(self) -> dict:

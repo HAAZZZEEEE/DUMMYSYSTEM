@@ -28,6 +28,13 @@ class NavigationRecords:
     def _nav_target(project_id: str, root_id: str, relative_path: str) -> dict:
         return {"project_id": project_id, "root_id": root_id, "relative_path": relative_path}
 
+    def archive_index(self, project_id, resources):
+        if resources:
+            folder = native_path(resources["path"]) / "model-archive"
+            if _plain_entry(folder, stat.S_ISDIR) and _plain_entry(folder / "index.html", stat.S_ISREG):
+                return self._nav_target(project_id, resources["root_id"], "model-archive/index.html")
+        return None
+
     def _nav_meta(self, path: Path) -> dict:
         try:
             return metadata.frontmatter(path, self.error) if native_path(path).is_file() else {}

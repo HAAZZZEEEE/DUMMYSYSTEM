@@ -1,8 +1,6 @@
 """项目导航两组渲染、双视图切换与主区双栏预览。"""
 from __future__ import annotations
 
-from pathlib import Path
-
 from browser_fixture import A, B, BrowserCase, expect
 from tests.helpers import write_json
 
@@ -66,18 +64,29 @@ class NavPreviewTests(BrowserCase):
         self.page.locator("#btn-project-refresh").click()
         expect(buttons).to_have_count(1)
         row = self.target_locator("run-node", TASK + "/runs/" + RUN_1, root="resources")
-        button = row.get_by_role("button", name="打开模型运行档案（HTML）：首轮验证")
+        index = self.page.get_by_test_id("project-archive")
+        expect(index).to_have_count(0)
+        button = row.get_by_role("button", name="查看模型运行档案：首轮验证")
         expect(button).to_be_enabled()
-        self.page.get_by_test_id("nav-panel").screenshot(path=str(self.output / "run-archive.png"))
-        with self.page.expect_response(lambda r: r.url.endswith("/open")) as response:
-            button.press("Enter")
-        self.assertTrue(response.value.ok)
-        self.assertEqual([e["action"] for e in self.opener.events()], ["system_open"])
-        self.assertEqual(Path(self.opener.events()[0]["target"]), page)
+        expect(button.locator("svg")).to_be_visible()
+        button.press("Enter")
+        frame = self.page.frame_locator("#archive-pane iframe")
+        expect(frame.locator("h1")).to_have_text("首轮验证")
+        self.page.locator("#archive-close").click()
         self.ready()
+        self.assertEqual(self.opener.events(), [])
+        listing = page.parent.parent / "index.html"
+        listing.write_text(f'<a href="{run_id}/index.html">查看报告</a>', encoding="utf-8")
+        self.page.locator("#btn-project-refresh").click()
+        index.click()
+        frame.get_by_text("查看报告").click()
+        expect(frame.locator("h1")).to_have_text("首轮验证")
+        self.page.locator("#archive-close").click()
+        listing.unlink()
         page.unlink()
         self.page.locator("#btn-project-refresh").click()
         expect(buttons).to_have_count(0)
+        expect(index).to_have_count(0)
         expect(row).to_be_visible()
 
     def test_two_groups_and_declared_filtering(self):

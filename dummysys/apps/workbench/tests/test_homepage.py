@@ -24,6 +24,30 @@ class HomepageTests(WebTestBase):
     def home(self):
         return self.client.get('/api/v1/homepage', query_string={'project_id': PID_A})
 
+    def test_archive_serves_only_registered_pages_and_linked_run_evidence(self):
+        run_id = '11111111-2222-3333-4444-555555555555'
+        run = self.resources / 'runs/sample'
+        write_json(run / 'run.json', {'run_id': run_id})
+        (run / 'video.mp4').write_bytes(b'abcdefgh')
+        (run / 'private.log').touch()
+        folder = self.resources / 'model-archive' / run_id
+        folder.mkdir(parents=True)
+        page = folder / 'index.html'
+        page.write_text('<video src="../../runs/sample/video.mp4"></video>', encoding='utf-8')
+        query = {'project_id': PID_A, 'relative_path': page.relative_to(self.resources).as_posix()}
+        response = self.client.get('/api/v1/model-archive', query_string=query)
+        url = response.json['data']['url']
+        base = url.split('/model-archive/')[0]
+        with self.client.get(url) as asset:
+            self.assertEqual(asset.status_code, 200)
+            self.assertIn("sandbox;", asset.headers['Content-Security-Policy'])
+        with self.client.get(base + '/runs/sample/video.mp4', headers={'Range': 'bytes=1-3'}) as video:
+            self.assertEqual(video.status_code, 206)
+            self.assertEqual(video.data, b'bcd')
+        self.assertEqual(self.client.get(base + '/runs/sample/private.log').status_code, 403)
+        page.unlink()
+        self.assertEqual(self.client.get('/api/v1/model-archive', query_string=query).status_code, 404)
+
     def test_missing_and_invalid_config_do_not_break_roots(self):
         self.config.unlink()
         response = self.client.get('/api/v1/roots', query_string={'project_id': PID_A})
