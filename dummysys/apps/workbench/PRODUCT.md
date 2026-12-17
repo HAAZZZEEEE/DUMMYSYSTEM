@@ -70,3 +70,5 @@ This file is the reusable product brief. DESIGN.md owns the technical design
 specification. Update this brief when the target audience, core tasks, product priorities, or
 supported scope changes. Keep implementation details in the relevant technical
 documentation.
+
+服务器档案支持日常开发和操盘手两种使用范围。同一端点可以同时属于两者。集群、角色等标签用于筛选，保存视图只记录查询条件。

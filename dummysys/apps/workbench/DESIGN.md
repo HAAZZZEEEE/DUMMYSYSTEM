@@ -164,3 +164,5 @@ Update the affected rules when a product design decision is confirmed. Keep
 inherited behavior distinct from newly accepted rules and unresolved proposals.
 Check the implementation and rendered result when documenting a rule; unselected
 proposals do not replace the current specification.
+
+服务器档案默认进入日常开发，旧清单无范围标签时回退全部。操盘手按设备折叠，默认包含未经核验的端点。标签按交集筛选，筛选变化清空勾选，保存视图只保留标签规则。标签编辑和新增视图使用会话、CSRF 和文件版本校验。

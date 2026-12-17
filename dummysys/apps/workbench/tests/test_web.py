@@ -64,6 +64,29 @@ class WebTestBase(unittest.TestCase):
                                                           "X-CSRF-Token": csrf or ""})
 
 
+class InventoryTest(WebTestBase):
+    def test_edit_tags_checks_session_version_and_targets(self):
+        import json
+        path = self.ws / 'runtime/servers/profiles.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(dict(schema_version=1, profiles=[
+            dict(alias='node', tags=[], ssh=dict(password='sentinel'))])), encoding='utf8')
+        url = '/api/v1/server-inventory'
+        self.assertEqual(self._post(url).status_code, 401)
+        csrf = self._session()
+        self.assertEqual(self._post(url).status_code, 403)
+        from workbench.servers import server_inventory
+        change = dict(action='add', tag='demo', aliases=['node', 'missing'],
+                      version=server_inventory(self.ws)['version'])
+        self.assertEqual(self._post(url, change, csrf).status_code, 400)
+        change['aliases'] = ['node']
+        response = self._post(url, change, csrf)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b'sentinel', response.data)
+        self.assertEqual(self._post(url, change, csrf).status_code, 409)
+        self.assertEqual(json.loads(path.read_text())['profiles'][0]['tags'], ['demo'])
+
+
 class HealthAndStaticTest(WebTestBase):
     def test_healthz(self):
         response = self.client.get("/healthz")

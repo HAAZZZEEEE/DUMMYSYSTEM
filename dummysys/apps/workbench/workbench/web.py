@@ -144,6 +144,19 @@ def create_app(application: Application, instance: dict, token_provider=None,
             raise InvalidTarget('请求正文必须是 JSON 对象')
         return data
 
+    @app.post('/api/v1/server-inventory')
+    def change_server_inventory():
+        from .server_views import edit_inventory
+        from .servers import server_inventory
+        workspace = application.catalog.workspace_root
+        try:
+            edit_inventory(workspace, body())
+        except FileExistsError:
+            return failure('CONFLICT', '档案已变化，请刷新后重试。', 409)
+        except (ValueError, KeyError, TypeError):
+            return failure('INVALID_REQUEST', '请检查标签、端点、视图名称和筛选条件。', 400)
+        return result(server_inventory(workspace))
+
     @app.get('/api/v1/overview')
     def overview():
         return result(application.overview())

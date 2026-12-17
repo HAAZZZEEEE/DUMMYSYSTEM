@@ -118,3 +118,12 @@
 @media (max-width: 1180px) { .ov-layout { grid-template-columns: minmax(0, 1fr); } .ov-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .workspace-overview { padding: 20px 16px; } .ov-hero { align-items: flex-start; } .ov-hero h2 { font-size: 24px; } .ov-hero p { max-width: 17em; line-height: 1.7; } .ov-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; } .ov-metric { padding-left: 16px; } .ov-metric:nth-child(odd) { padding-left: 0; } .ov-metric:nth-child(even) { border: 0; } .ov-rail, .ov-activity { grid-template-columns: 1fr; } .ov-board, .ov-panel { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { .ov-project { transition: none; } .ov-project:hover { transform: none; } }
+
+.ov-server-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ov-server-controls input, .ov-server-controls select { background: var(--surface-pearl); color: var(--ink); font: inherit; font-size: 12px; border: 1px solid var(--hairline); border-radius: 8px; padding: 7px; max-width: 100%; }
+.ov-servers details { font-size: 12px; margin: 10px 0; }
+.ov-servers summary { cursor: pointer; color: var(--accent); margin-bottom: 8px; }
+.ov-server-table td:first-child:not([colspan]) { min-width: 36px; }
+.ov-server-table td:nth-child(3) { min-width: 180px; }
+.ov-server-table .ov-filter { font-size: 11px; padding: 3px 6px; margin: 2px; overflow-wrap: anywhere; white-space: normal; }
+.ov-server-controls button:disabled { opacity: .5; cursor: default; }

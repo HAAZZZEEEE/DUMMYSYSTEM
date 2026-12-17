@@ -1,3 +1,4 @@
+import { renderInventory } from './server-inventory.js';
 import { measure } from './diagnostics.js';
 import { api } from './api.js';
 import { createStorage } from './storage.js';
@@ -36,7 +37,8 @@ export function createOverview(nav) {
   const storage = createStorage(nav);
   const host = document.getElementById('overview');
   let version = 0, controller, lastGeneration = -1;
-  let filter = 'all', data, showUnavailableServers = false;
+  let filter = 'all', data;
+  const serverState = {tags: []};
   function projectCard(project, index) {
     const card = node('button', 'ov-project');
     card.type = 'button';
@@ -100,42 +102,7 @@ export function createOverview(nav) {
     if (!inventory?.available) servers.append(node('p', 'ov-notice', inventory?.message || '服务器档案暂不可用'));
     else if (!inventory.servers.length) servers.append(node('p', 'ov-empty', '尚未登记服务器。'));
     else {
-      const toggle = node('button', 'btn ghost', '显示无法连接的服务器');
-      toggle.type = 'button'; toggle.setAttribute('aria-pressed', String(showUnavailableServers));
-      const count = node('span', 'ov-caption');
-      servers.append(toggle, count);
-      const scroll = node('div', 'ov-server-scroll');
-      scroll.tabIndex = 0; scroll.setAttribute('aria-label', '服务器列表，可横向滚动');
-      const table = node('table', 'ov-server-table');
-      const head = node('thead'), titles = node('tr');
-      for (const title of ['代际', '产品', '芯片', '名字', 'IP / 端口', '账号', '密码获取']) {
-        const th = node('th', '', title); th.scope = 'col'; titles.append(th);
-      }
-      head.append(titles); const body = node('tbody');
-      function renderServers() {
-        body.replaceChildren();
-        const visible = inventory.servers.filter(server => showUnavailableServers || server.reachable);
-        count.textContent = `显示 ${visible.length} / ${inventory.servers.length} 条 · 按最近核查结果`;
-        for (const server of visible) {
-          const row = node('tr');
-          const values = [server.generation, server.product, server.chip, server.name, `${server.ip}:${server.port}`, server.account, server.password_access];
-          values.forEach((value, index) => {
-            const text = value || '未登记';
-            const cell = node('td', '', index < 3 ? String(text).replace(/（[^）]*）/g, '') : text);
-            if (index < 3) cell.title = text;
-            row.append(cell);
-          });
-          body.append(row);
-        }
-        if (!visible.length) {
-          const cell = node('td', 'ov-empty', '暂无可连接记录，可打开上方开关查看全部。');
-          cell.colSpan = 7; const row = node('tr'); row.append(cell); body.append(row);
-        }
-      }
-      toggle.onclick = () => { showUnavailableServers = !showUnavailableServers;
-        toggle.setAttribute('aria-pressed', String(showUnavailableServers)); renderServers(); };
-      renderServers();
-      table.append(head, body); scroll.append(table); servers.append(scroll);
+      renderInventory(servers, inventory, serverState, node);
     }
     host.append(servers);
     const storagePanel = node('section', 'ov-panel ov-storage');

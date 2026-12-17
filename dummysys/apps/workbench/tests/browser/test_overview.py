@@ -36,6 +36,40 @@ class OverviewBrowserTests(BrowserCase):
         self.assertTrue(panel.evaluate('(e) => e.scrollWidth <= e.clientWidth + 1'))
         self.page.screenshot(path=str(self.output / 'servers-narrow.png'), full_page=True)
 
+    def test_server_views_filter_group_and_edit(self):
+        path = self.ws / 'runtime/servers/profiles.json'
+        write_json(path, dict(schema_version=1, profiles=[
+            dict(alias='shared', device_id='desk', tags=['scope:dev', 'scope:ops'],
+                 ssh=dict(password='unexposed'), verification=dict(status='verified')),
+            dict(alias='board', device_id='rack', tags=['scope:ops', 'cluster:sample', 'role:board']),
+            dict(alias='host', device_id='rack', tags=['scope:ops', 'cluster:sample'])]))
+        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        panel = self.page.get_by_role('region', name='服务器档案', exact=True)
+        expect(panel.get_by_text('shared', exact=True)).to_be_visible()
+        panel.get_by_role('button', name='操盘手 3').click()
+        fold = panel.get_by_role('button', name='rack · 2 个端点')
+        expect(fold).to_have_attribute('aria-expanded', 'false')
+        fold.click()
+        expect(panel.get_by_text('board', exact=True)).to_be_visible()
+        panel.get_by_label('添加筛选标签').select_option('cluster:sample')
+        expect(panel.get_by_text('shared', exact=True)).to_have_count(0)
+        panel.get_by_text('管理标签与视图').click()
+        for name in ('board', 'host'):
+            panel.get_by_label('选择 ' + name).check()
+        panel.get_by_placeholder('输入一个标签').fill('project:sample')
+        panel.get_by_role('button', name='添加标签', exact=True).click()
+        expect(panel.get_by_text('已保存', exact=True)).to_be_visible()
+        panel.get_by_placeholder('新视图名称').fill('样例')
+        panel.get_by_role('button', name='保存标签条件为视图').click()
+        expect(panel.get_by_role('button', name='样例 2')).to_be_visible()
+        expect(panel).not_to_contain_text('unexposed')
+        import json
+        rows = json.loads(path.read_text(encoding='utf-8'))['profiles']
+        self.assertEqual(rows[0]['ssh']['password'], 'unexposed')
+        self.assertEqual([r['alias'] for r in rows if 'project:sample' in r['tags']], ['board', 'host'])
+        panel.scroll_into_view_if_needed()
+        panel.screenshot(path=str(self.output / 'server-views.png'))
+
     def test_storage_cached_then_background_refresh(self):
         import threading
         from collections import namedtuple
