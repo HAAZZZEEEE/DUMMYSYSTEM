@@ -45,8 +45,10 @@ def main(argv=None):
                            stdout=subprocess.DEVNULL)
     icon = args.output / 'DUMMYSYS.icns'
     subprocess.run(['/usr/bin/iconutil', '-c', 'icns', str(iconset), '-o', str(icon)], check=True)
+    # Keep standalone and interrupted builds out of Spotlight.
+    dist = args.output / "dist.noindex"
     command = [sys.executable, '-I', '-m', 'PyInstaller', '--noconfirm', '--windowed', '--name', 'DUMMYSYS',
-               '--icon', str(icon), '--osx-bundle-identifier', 'org.dummysys.workbench', '--distpath', str(args.output / 'dist'),
+               '--icon', str(icon), '--osx-bundle-identifier', 'org.dummysys.workbench', '--distpath', str(dist),
                '--workpath', str(args.output / 'build'), '--specpath', str(args.output),
                '--collect-all', 'workbench', '--collect-all', 'dummysys_core', '--collect-all', 'dummysys_cli',
                '--collect-data', 'webview',
@@ -54,7 +56,7 @@ def main(argv=None):
                '--hidden-import', 'AppKit', '--hidden-import', 'WebKit', str(entry)]
     with (args.output / 'build.log').open('wb') as log:
         subprocess.run(command, check=True, stdout=log, stderr=subprocess.STDOUT, cwd=args.output)
-    bundle = args.output / 'dist/DUMMYSYS.app'
+    bundle = dist / 'DUMMYSYS.app'
     webview_js = bundle / 'Contents/Frameworks/webview/js'
     if not any(webview_js.rglob('*.js')):
         raise RuntimeError('The app bundle is missing pywebview JavaScript assets')
@@ -72,6 +74,8 @@ def main(argv=None):
         shutil.copytree(bundle, args.install_to, symlinks=True)
         target = args.install_to
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(target)], check=True)
+    if args.install_to:
+        shutil.rmtree(bundle)
     receipt = {'ok': True, 'app': str(target), 'config': str(args.config), 'python': sys.executable,
                'source': workbench.__file__, 'signing': 'local-ad-hoc', 'log': str(args.output / 'build.log')}
     (args.output / 'receipt.json').write_text(json.dumps(receipt, indent=2), encoding='utf-8')
