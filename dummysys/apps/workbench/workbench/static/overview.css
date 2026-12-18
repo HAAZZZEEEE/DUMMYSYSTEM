@@ -44,7 +44,6 @@
 #overview [hidden] { display: none; }
 .ov-layout:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
 .ov-rail:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
-.ov-refresh { position: absolute; top: 0; right: 0; }
 .ov-muted { color: var(--ink-muted-48); }
 .ov-layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 22px; align-items: start; }
 .ov-panel-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px; }

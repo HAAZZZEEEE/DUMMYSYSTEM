@@ -1,6 +1,8 @@
 """Windows WebView2 desktop host."""
 from .windows_identity import set_workbench_app_id
 
+ALLOW_INSTANCE_REBIND = True
+
 def prepare():
     set_workbench_app_id()
     import clr  # Select .NET Framework before pywebview's CoreCLR fallback.

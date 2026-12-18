@@ -13,7 +13,12 @@ export function createSession() {
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     async bootstrap() {
       const token = new URLSearchParams(location.hash.slice(1)).get('token');
-      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+      const url = new URL(location.href);
+      if (url.hash || url.searchParams.has('_reconnect')) {
+        url.hash = '';
+        url.searchParams.delete('_reconnect');
+        history.replaceState(history.state, '', url.pathname + url.search);
+      }
       const authenticated = token
         ? await api('session', { body: { bootstrap_token: token } }) : await api('session');
       setCSRF(authenticated.csrf || '');

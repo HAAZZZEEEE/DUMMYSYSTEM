@@ -60,7 +60,11 @@ def observe(window, state, record):
                     pass
                 stop.wait(5)
         finally:
-            path.unlink(missing_ok=True)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                # Inspection ignores records after their host exits.
+                pass
 
     thread = Thread(target=monitor, daemon=True)
 
@@ -70,7 +74,6 @@ def observe(window, state, record):
 
     def close():
         stop.set()
-        path.unlink(missing_ok=True)
 
     window.events.shown += start
     window.events.closed += close

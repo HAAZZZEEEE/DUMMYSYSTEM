@@ -1,6 +1,29 @@
 import { record } from './diagnostics.js';
 // 所有 HTTP 调用共享中文错误、JSON 校验与会话凭据。
 let csrf = '';
+
+export const isConnectionError = (error) => error?.code === 'CONNECTION_LOST' || error?.status === 401;
+
+export async function reconnect() {
+  const bridge = window.pywebview?.api;
+  if (!bridge?.reconnect) throw new Error('请从工作台启动入口重新打开窗口。');
+  const failed = () => new Error('暂时无法重连，请重试或从工作台启动入口重新打开。');
+  let ticket;
+  try { ticket = await bridge.reconnect(location.search); }
+  catch { throw failed(); }
+  if (typeof ticket !== 'string' || !ticket) throw failed();
+  await new Promise((resolve, reject) => {
+    const root = document.documentElement;
+    const leaving = () => { clearTimeout(timeout); resolve(); };
+    const timeout = setTimeout(() => {
+      window.removeEventListener('pagehide', leaving);
+      delete root.dataset.workbenchReconnect;
+      reject(failed());
+    }, 5000);
+    window.addEventListener('pagehide', leaving, { once: true });
+    root.dataset.workbenchReconnect = ticket;
+  });
+}
 export function setCSRF(value) {
   csrf = value;
 }
@@ -25,7 +48,7 @@ export async function api(path, { body, method = body === undefined ? 'GET' : 'P
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      throw new Error('无法连接本机工作台服务，请重试。');
+      throw Object.assign(new Error('无法连接本机工作台服务。'), { code: 'CONNECTION_LOST' });
     }
     let payload;
     try { payload = await res.json(); } catch {

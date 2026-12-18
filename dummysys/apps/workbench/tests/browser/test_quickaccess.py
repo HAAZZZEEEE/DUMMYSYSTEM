@@ -185,7 +185,7 @@ class QuickAccessTests(BrowserCase):
         self.assertIn('title: "项目 A"', content)
         readme.write_text(content.replace('title: "项目 A"', 'title: "项目 A 新名称"', 1), encoding="utf-8")
         with self.page.expect_response(lambda response: response.url.endswith('/api/v1/projects/refresh')):
-            self.page.get_by_test_id("refresh-projects").click()
+            self.page.get_by_test_id("refresh-workbench").click()
         expect(self.page.get_by_test_id("recent-link").first).to_contain_text("项目 A 新名称")
         self.page.keyboard.press("ControlOrMeta+k")
         search = self.page.locator("#project-search")

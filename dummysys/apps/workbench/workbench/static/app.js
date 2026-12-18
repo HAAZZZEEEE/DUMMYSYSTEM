@@ -43,7 +43,7 @@ const theme = createTheme(session, flash);
 const quickAccess = createQuickAccess(navigation, session, flash);
 const search = createSearch(navigation, session, flash, quickAccess, preview);
 const homepage = createHomepage(navigation, session, flash);
-const overview = createOverview(navigation, session, flash);
+const overview = createOverview(navigation, session, flash, view.refresh);
 navigation.setLoader((ctx, append) => ctx.target.root_id === 'homepage' ? homepage.load(ctx) : directory.load(ctx, append));
 navigation.onCatalog = async (catalog) => {
   view.catalog(catalog);

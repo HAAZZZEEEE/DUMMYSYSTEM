@@ -81,7 +81,7 @@ class DefaultHomepageTests(BrowserCase):
         (resources / 'homepage').mkdir()
         (resources / 'homepage/index.html').write_text('<h1>新建自定义首页</h1>', encoding='utf-8')
         write_json(resources / 'workbench.json', dict(schema_version=1, homepage=dict(root_id='resources',path='homepage/index.html')))
-        self.page.get_by_test_id('directory-refresh').click()
+        self.page.get_by_test_id('refresh-workbench').click()
         expect(self.page.get_by_test_id('homepage-frame')).to_be_visible()
         expect(self.page.frame_locator('[data-testid="homepage-frame"]').locator('h1')).to_have_text('新建自定义首页')
         expect(panel).to_have_count(0)

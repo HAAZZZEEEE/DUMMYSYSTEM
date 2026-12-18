@@ -4,6 +4,9 @@ from .identity import identity_matches
 from .macos_identity import process_identity, current_user_sid
 from .macos_control import PipeControl
 
+# Cocoa 已通过服务监视和窗口控制通道关闭失效窗口。
+ALLOW_INSTANCE_REBIND = False
+
 
 def native_ready(record):
     try:

@@ -16,7 +16,7 @@ class NavRefreshTests(BrowserCase):
         expect(self.page.get_by_test_id('task-node')).to_have_count(1)
         expect(self.page.get_by_test_id('nav-task-summary')).to_have_text('1 任务 · 0 运行')
 
-    def check_refresh(self, button):
+    def test_topbar_refresh_reloads_tasks_and_runs(self):
         self.prepare()
         self.enter(TASK)
         for base in (self.docs[A], self.resources):
@@ -24,7 +24,9 @@ class NavRefreshTests(BrowserCase):
         write_json(self.resources / TASK / 'runs' / RUN / 'run.json', {
             'schema_version': 1, 'run_id': 'new-run', 'title': '新增运行', 'status': 'running',
         })
-        self.page.locator(button).click()
+        expect(self.page.locator('.app-actions').get_by_test_id('refresh-workbench')).to_have_count(1)
+        expect(self.page.locator('#btn-project-refresh, .ov-refresh, [data-testid="directory-refresh"]')).to_have_count(0)
+        self.page.get_by_test_id('refresh-workbench').click()
         self.ready(TASK)
         expect(self.page.get_by_test_id('task-node')).to_have_count(2)
         expect(self.page.get_by_test_id('task-number')).to_have_text(['#1', '#2'])
@@ -33,12 +35,6 @@ class NavRefreshTests(BrowserCase):
         # 已识别的 Task 不得同时出现在「其他路径」里。
         expect(self.node(NEW_TASK)).to_have_count(0)
         expect(self.page.get_by_test_id('task-node').filter(has_text='已有任务')).to_have_attribute('aria-selected', 'true')
-
-    def test_sidebar_refresh_reloads_tasks_and_runs(self):
-        self.check_refresh('#btn-project-refresh')
-
-    def test_directory_refresh_reloads_tasks_and_runs(self):
-        self.check_refresh('#btn-refresh')
 
     def test_selected_task_title_toggles_from_child_and_resources(self):
         self.prepare()
@@ -67,7 +63,7 @@ class NavRefreshTests(BrowserCase):
         write_json(self.resources / TASK / 'runs' / RUN / 'run.json', {
             'schema_version': 1, 'run_id': 'new-run', 'title': '新增运行', 'status': 'running',
         })
-        self.page.locator('#btn-project-refresh').click()
+        self.page.locator('#btn-refresh').click()
         run = self.page.get_by_test_id('run-node')
         expect(run).to_be_visible()
         self.page.locator('#btn-settings').click()
@@ -85,7 +81,7 @@ class NavRefreshTests(BrowserCase):
     def test_late_refresh_nav_does_not_replace_new_project(self):
         self.prepare()
         self.delay('nav')
-        self.page.locator('#btn-project-refresh').click()
+        self.page.locator('#btn-refresh').click()
         self.delay_ready()
         self.project(B)
         self.release()

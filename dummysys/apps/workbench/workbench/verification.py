@@ -215,7 +215,7 @@ def ui(tmp, output, scenarios, check):
                 if "refresh" in scenarios:
                     docs = tmp / "A/workspace/dmy_vault/alpha"
                     (docs / "fresh.md").write_text("fresh")
-                    page.get_by_test_id("directory-refresh").click()
+                    page.get_by_test_id("refresh-workbench").click()
                     expect(
                         page.get_by_test_id("directory-entry").filter(has_text="fresh.md")
                     ).to_be_visible()

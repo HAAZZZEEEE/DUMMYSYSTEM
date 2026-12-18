@@ -14,7 +14,7 @@ class OverviewBrowserTests(BrowserCase):
                 host='192.0.2.1', user='root', password='secret-sentinel')),
                 dict(alias='offline-server', tags=[], ssh=dict(host='192.0.2.2', user='root'),
                      hardware=dict(reason='SSH超时', checked_at='2026-10-27'))]))
-        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        self.page.get_by_test_id('refresh-workbench').click()
         panel = self.page.get_by_role('region', name='服务器档案', exact=True)
         expect(panel).to_contain_text('test-server')
         expect(panel).to_contain_text('Example Server')
@@ -43,7 +43,7 @@ class OverviewBrowserTests(BrowserCase):
                  ssh=dict(password='unexposed'), verification=dict(status='verified')),
             dict(alias='board', device_id='rack', tags=['scope:ops', 'cluster:sample', 'role:board']),
             dict(alias='host', device_id='rack', tags=['scope:ops', 'cluster:sample'])]))
-        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        self.page.get_by_test_id('refresh-workbench').click()
         panel = self.page.get_by_role('region', name='服务器档案', exact=True)
         expect(panel.get_by_text('shared', exact=True)).to_be_visible()
         panel.get_by_role('button', name='操盘手 3').click()
@@ -92,7 +92,7 @@ class OverviewBrowserTests(BrowserCase):
                                 workspace_bytes=100 * 1024**3, projects_bytes=20 * 1024**3,
                                 project_count=3, incomplete=False, updated_at='2026-10-22T00:00:00Z')
         self.application.storage = monitor
-        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        self.page.get_by_test_id('refresh-workbench').click()
         panel = self.page.get_by_role('region', name='存储空间看板')
         expect(panel).to_contain_text('DUMMYSYS 总占用')
         expect(panel.locator('.ov-storage-summary > strong')).to_have_text('100 GiB')
@@ -175,7 +175,7 @@ class OverviewBrowserTests(BrowserCase):
     def test_refresh_failure_retry_and_late_response(self):
         self.page.route('**/api/v1/overview', lambda route: route.fulfill(status=503,
             content_type='application/json', body='{"error":{"message":"暂时无法读取"}}'))
-        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        self.page.get_by_test_id('refresh-workbench').click()
         expect(self.page.locator('.ov-notice')).to_contain_text('暂时无法读取')
         self.page.unroute('**/api/v1/overview')
         self.page.get_by_role('button', name='重新读取', exact=True).click()
@@ -189,7 +189,7 @@ class OverviewBrowserTests(BrowserCase):
             }
             return result;
           };''')
-        self.page.get_by_role('button', name='↻ 刷新沙盘', exact=True).click()
+        self.page.get_by_test_id('refresh-workbench').click()
         self.page.wait_for_function('window.__overviewPending !== null')
         self.page.get_by_role('button', name='打开项目：项目 A', exact=True).click()
         self.page.evaluate('window.__overviewPending()')

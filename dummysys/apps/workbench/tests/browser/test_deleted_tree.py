@@ -46,5 +46,5 @@ class DeletedTreeTests(BrowserCase):
     def test_empty_footer_and_refresh_detect_external_changes(self):
         expect(self.page.get_by_test_id('deleted-items').locator(':scope > summary')).to_have_text('已删除（0）')
         self.task(A, 1, deleted=True)
-        self.page.get_by_test_id('refresh-projects').click()
+        self.page.get_by_test_id('refresh-workbench').click()
         expect(self.page.get_by_test_id('deleted-items').locator(':scope > summary')).to_have_text('已删除（1）')

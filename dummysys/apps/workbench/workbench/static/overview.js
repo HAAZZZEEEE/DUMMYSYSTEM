@@ -1,6 +1,6 @@
 import { renderInventory } from './server-inventory.js';
 import { measure } from './diagnostics.js';
-import { api } from './api.js';
+import { api, isConnectionError } from './api.js';
 import { createStorage } from './storage.js';
 
 const labels = { active: '进行中', paused: '已暂停', completed: '已完成', cancelled: '已取消',
@@ -33,7 +33,7 @@ function dateLabel(value) {
   return Number.isNaN(date.getTime()) ? '时间未记录' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export function createOverview(nav, session, flash) {
+export function createOverview(nav, session, flash, refresh) {
   const storage = createStorage(nav);
   const host = document.getElementById('overview');
   let version = 0, controller, lastGeneration = -1;
@@ -84,9 +84,7 @@ export function createOverview(nav, session, flash) {
     const options = node('details', 'ov-options');
     const choices = node('div', 'ov-choices');
     options.append(node('summary', 'btn ghost', '首页内容'), choices);
-    const refresh = node('button', 'btn ghost ov-refresh', '↻ 刷新沙盘');
-    refresh.type = 'button'; refresh.onclick = load;
-    toolbar.append(options, refresh); host.append(toolbar);
+    toolbar.append(options); host.append(toolbar);
 
     const inventory = data.server_inventory;
     const servers = node('section', 'ov-panel ov-servers');
@@ -219,8 +217,6 @@ export function createOverview(nav, session, flash) {
     const ctx = nav.context();
     if (!data) host.replaceChildren(node('p', 'ov-empty', '正在读取工作区全景…'));
     host.setAttribute('aria-busy', 'true');
-    const refresh = host.querySelector('.ov-refresh');
-    if (refresh) { refresh.disabled = true; refresh.textContent = '正在更新…'; }
     try {
       const result = await api('overview', { signal: controller.signal });
       if (current !== version || !ctx.valid() || nav.state.target) return;
@@ -228,7 +224,11 @@ export function createOverview(nav, session, flash) {
     } catch (error) {
       if (current !== version || !ctx.valid() || nav.state.target) return;
       const message = node('div', 'ov-notice', `沙盘加载失败：${error.message}`);
-      const retry = node('button', 'btn ghost', '重新读取'); retry.onclick = load; message.append(retry);
+      const disconnected = isConnectionError(error);
+      const retry = node('button', 'btn ghost', disconnected ? '重连' : '重新读取');
+      retry.type = 'button';
+      retry.onclick = disconnected ? refresh : load;
+      message.append(retry);
       host.replaceChildren(message); data = null;
     } finally {
       if (current === version) host.setAttribute('aria-busy', 'false');

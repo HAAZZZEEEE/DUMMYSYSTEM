@@ -12,6 +12,11 @@ Workbench prioritizes finding project material and revisiting work. Search and
 quick jump are available above the project display and browser. Controls
 communicate current location and operation scope.
 
+The first row groups help, workspace refresh, home and preferences. Workspace
+refresh updates the current surface and keeps the selected project and folder.
+Disconnected views offer a Reconnect action and the same recovery is available
+through workspace refresh. Desktop authentication stays in the native host.
+
 ## Layout: floating panels with glass navigation
 
 - Keep two adjustable areas: project display and project browser. The project

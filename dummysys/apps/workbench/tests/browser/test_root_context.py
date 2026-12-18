@@ -23,7 +23,7 @@ class RootContextTests(BrowserCase):
             binding = json.loads(path.read_text(encoding='utf-8'))
             binding['repositories'] = [{'repo_id': 'demo', 'paths': ['.']}]
             write_json(path, binding)
-        self.page.locator('#btn-project-refresh').click()
+        self.page.locator('#btn-refresh').click()
         expect(self.target_locator('project-link', root='')).to_be_visible()
         self.project()
         expect(self.page.get_by_test_id('task-node')).to_have_count(1)

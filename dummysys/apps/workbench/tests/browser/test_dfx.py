@@ -12,7 +12,7 @@ class DfxBrowserTests(BrowserCase):
             render=[]; requests=[]
             for _ in range(30):
                 with self.page.expect_response(lambda response: response.url.endswith('/api/v1/overview')):
-                    self.page.get_by_role('button',name='↻ 刷新沙盘',exact=True).click()
+                    self.page.get_by_test_id('refresh-workbench').click()
                 expect(self.page.locator('#overview')).to_have_attribute('aria-busy','false')
                 samples=self.page.evaluate("async () => (await import('/diagnostics.js')).snapshot()")
                 # The 100-sample ring also records storage/navigation. Capture each

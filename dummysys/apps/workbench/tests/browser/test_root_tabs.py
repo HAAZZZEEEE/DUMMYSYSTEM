@@ -20,7 +20,7 @@ class RootTabsTests(BrowserCase):
         if long_names:
             binding['repositories'].append({'path': str(path.parent), 'role': '中文超长仓库名称测试' * 8})
         write_json(path, binding)
-        self.page.locator('#btn-project-refresh').click()
+        self.page.locator('#btn-refresh').click()
         self.project()
         expect(self.page.locator('#root-tabs').get_by_role('tab')).to_have_count(3)
 

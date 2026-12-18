@@ -57,7 +57,7 @@ class TaskLimitTests(BrowserCase):
         self.toggle.click()
         expect(self.list.locator('.tv-card')).to_have_count(5)
         self.toggle.click()
-        self.page.locator('#btn-project-refresh').click()
+        self.page.locator('#btn-refresh').click()
         self.ready()
         expect(self.list.get_by_test_id('task-node')).to_have_count(8)
         self.project(B)

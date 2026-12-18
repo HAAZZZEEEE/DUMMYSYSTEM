@@ -1,4 +1,4 @@
-import { api, mark, target } from './api.js';
+import { api, isConnectionError, mark, reconnect, target } from './api.js';
 import { locationURL } from './navigation.js';
 import { icon } from './icons.js';
 import { createWorkspaceTools } from './workspace-tools.js';
@@ -23,8 +23,14 @@ export function fatal(error) {
   message.textContent = error.status === 401 ? '会话已失效，请重新启动工作台入口。' : error.message;
   const retry = document.createElement('button');
   retry.className = 'btn primary';
-  retry.textContent = '重新加载';
-  retry.onclick = () => location.reload();
+  retry.textContent = isConnectionError(error) ? '重连' : '重新加载';
+  retry.onclick = async () => {
+    if (!isConnectionError(error)) { location.reload(); return; }
+    retry.disabled = true;
+    try { await reconnect(); }
+    catch (failure) { message.textContent = failure.message; }
+    finally { retry.disabled = false; }
+  };
   $('bootstrap').append(heading, message, retry);
 }
 export function createView(nav, session, actions, tree, navPanel, preview) {
@@ -142,7 +148,6 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
   let projects = [];
   let deletedProjects = [];
   let diagnostics = [];
-  let refreshVersion = 0;
   let currentLocation;
   function setShowcaseCollapsed(collapsed) {
     layout.classList.toggle('showcase-collapsed', collapsed);
@@ -394,8 +399,6 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
       }
     }
     $('btn-up').disabled = !value?.relative_path;
-    $('btn-project-refresh').disabled = state.loading;
-    $('btn-refresh').disabled = !value || state.loading;
     const unavailable = !value || state.loading || !!state.error || !state.resolved;
     const externalDisabled = unavailable || state.resolved?.available === false || !!state.resolved?.navigation_only;
     $('btn-open-vscode').disabled = externalDisabled;
@@ -424,7 +427,9 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
     $('btn-more').disabled = state.loading;
     $('error-view').classList.toggle('hidden', !state.error);
     if (state.error) {
-      $('error-title').textContent = '无法浏览本次目标';
+      const disconnected = isConnectionError(state.error);
+      $('error-title').textContent = disconnected ? '工作台连接已断开' : '无法浏览本次目标';
+      $('error-retry').textContent = disconnected ? '重连' : '重试';
       $('error-message').textContent = `${state.error.message}\n项目：${value.project_id}\n根：${value.root_id}\n相对路径：${value.relative_path || '（根目录）'}`;
       mark($('error-view'), 'navigation-error', snapshot);
       $('error-copy').onclick = () => actions.copy(snapshot);
@@ -441,6 +446,35 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
     chrome(state);
   });
   function catalog(data) { projects = data.projects || []; deletedProjects = data.deleted_projects || []; diagnostics = data.diagnostics || []; sidebar(); }
+  async function refresh() {
+    const button = $('btn-refresh');
+    const retry = $('error-retry');
+    if (button.disabled) return;
+    button.disabled = retry.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    let ctx = nav.context();
+    try {
+      if (ctx.target) {
+        tree.invalidate(ctx.target);
+        const pending = nav.reload(true);
+        ctx = nav.context();
+        await pending;
+        if (ctx.valid() && nav.state.error) throw nav.state.error;
+      } else {
+        const data = await api('projects/refresh', { body: {}, signal: ctx.signal });
+        if (ctx.valid()) await nav.onCatalog(data);
+      }
+    } catch (error) {
+      if (!ctx.valid()) return;
+      if (!isConnectionError(error)) { flash(error.message); return; }
+      try { await reconnect(); }
+      catch (failure) { if (ctx.valid()) flash(failure.message); }
+    } finally {
+      button.disabled = retry.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+  }
+
   function wire() {
     wireResizer();
     wirePreviewResizer();
@@ -449,7 +483,7 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
     $('directory-path-icon').append(icon('folder'));
     $('global-search-icon').append(icon('search'));
     for (const [id, glyph] of Object.entries({
-      'btn-project-refresh': 'refresh', 'btn-back': 'back', 'btn-refresh': 'refresh',
+      'btn-back': 'back', 'btn-refresh': 'refresh',
       'btn-up': 'up', 'btn-open-vscode': 'code', 'btn-open-explorer': 'folder',
       'btn-copy-directory': 'copy', 'btn-pin-directory': 'pin', 'btn-show-browser': 'forward',
       'btn-show-projects': 'panel', 'btn-files-toggle': 'list', 'btn-preview-toggle': 'preview',
@@ -485,22 +519,11 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
     $('btn-home').onclick = () => nav.go(null);
     $('btn-back').onclick = () => history.back();
     $('btn-up').onclick = () => nav.up();
-    $('btn-refresh').onclick = () => { if (nav.state.target) tree.invalidate(nav.state.target); nav.reload(true); };
     $('btn-more').onclick = () => nav.more();
     $('error-back').onclick = () => nav.up();
     $('error-history-back').onclick = () => history.back();
-    $('error-retry').onclick = () => nav.reload();
-    $('btn-project-refresh').onclick = async () => {
-      if (nav.state.target) { await nav.reload(true); return; }
-      const ctx = nav.context();
-      const version = ++refreshVersion;
-      $('btn-project-refresh').disabled = true;
-      try {
-        const data = await api('projects/refresh', { body: {}, signal: ctx.signal });
-        if (ctx.valid() && version === refreshVersion) await nav.onCatalog(data);
-      } catch (error) { if (ctx.valid()) flash(error.message); }
-      finally { if (ctx.valid() && version === refreshVersion) $('btn-project-refresh').disabled = false; }
-    };
+    $('btn-refresh').onclick = refresh;
+    $('error-retry').onclick = () => isConnectionError(nav.state.error) ? refresh() : nav.reload();
   }
   function wireResizer() {
     const handle = $('sidebar-resizer');
@@ -646,7 +669,7 @@ export function createView(nav, session, actions, tree, navPanel, preview) {
     });
   }
 
-  return { catalog, wire, show() {
+  return { catalog, wire, refresh, show() {
     $('bootstrap').classList.add('hidden');
     $('app').classList.remove('hidden');
   } };

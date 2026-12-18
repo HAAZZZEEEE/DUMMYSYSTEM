@@ -167,11 +167,11 @@ catch { document.querySelector('#isolation').textContent = '隔离成功'; }
         self.ready()
         write_json(self.resources / 'workbench.json', {'schema_version': 1,
             'homepage': {'root_id': 'resources', 'path': '页面 包#&/首页.html'}})
-        self.page.get_by_test_id('directory-refresh').click()
+        self.page.get_by_test_id('refresh-workbench').click()
         self.ready()
         self.page.get_by_role('tab', name='项目首页', exact=True).click()
         self.home_ready()
-        self.page.get_by_test_id('directory-refresh').click()
+        self.page.get_by_test_id('refresh-workbench').click()
         self.home_ready()
 
     def test_project_without_home_and_late_response(self):
