@@ -591,15 +591,16 @@ def link_snapshot(root, executable=None):
                 for src, links in (data.get('resolved') or {}).items()
                 for dst, count in links.items() if count}
     identity = {}
+    from ._paths import project_readmes, task_dirs
     from ._records import properties
-    for readme in vault.rglob('README.md'):
-        if '.obsidian' in readme.parts:
-            continue
-        props = properties(readme)
-        key = props.get('task_id') or props.get('project_id')
-        if key:
-            identity[readme.parent.resolve().as_posix()] = key
-            identity[readme.resolve().as_posix()] = key
+    for project in project_readmes(root):
+        tasks = (folder / 'README.md' for folder in task_dirs(project.parent))
+        for readme in (project, *tasks):
+            props = properties(readme)
+            key = props.get('task_id') or props.get('project_id')
+            if key:
+                identity[readme.parent.resolve().as_posix()] = key
+                identity[readme.resolve().as_posix()] = key
     return {'unresolved': unresolved, 'resolved': resolved, 'identity': identity}
 
 

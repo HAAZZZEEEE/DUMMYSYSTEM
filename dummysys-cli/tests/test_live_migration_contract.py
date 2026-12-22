@@ -89,16 +89,50 @@ class MigrationContractTests(unittest.TestCase):
         self.assertEqual(receipt['status'], 'completed')
         self.assertEqual(self.ws.project(identity)['title'], '恢复后')
 
+    def test_preflight_failure_releases_writes_and_retry_revalidates(self):
+        name = self.project('来源')
+        body = {'project': name, 'title': '新名称', 'reason': '预检失败'}
+        args = dict(actor='alice', request_id='preflight',
+                    if_version=self.ws.version('project', name),
+                    if_plan=self.ws.plan('project.rename', body, actor='alice')['plan_token'])
+        with patch.object(self.ws, '_link_state', side_effect=RuntimeError('缓存不可用')):
+            with self.assertRaisesRegex(RuntimeError, '缓存不可用'):
+                self.ws.mutate('project.rename', body, **args)
+        self.assertFalse(self.ws.operations.pending())
+        self.change('task.create', {'project': name, 'title': '新任务', 'origin': 'user', 'goal': '验证'})
+        with self.assertRaises(GovernanceError) as err:
+            self.ws.mutate('project.rename', body, **args)
+        self.assertIn(err.exception.code, ('PLAN_CONFLICT', 'VERSION_CONFLICT'))
+
+    def test_archive_ignores_unmanaged_readmes_and_keeps_task_identity(self):
+        name = self.project('来源')
+        task = self.change('task.create', {'project': name, 'title': '任务', 'origin': 'user', 'goal': '验证'})['result']['task_id']
+        doc = records.locate_task(self.root, task)[0]
+        note = doc.parent / '证据' / 'README.md'
+        note.parent.mkdir()
+        note.write_bytes(b'# plain evidence')
+        with patch.object(migration, 'obsidian_eval', return_value='=> {}'):
+            self.ws._link_state = lambda: migration.link_snapshot(self.root)
+            body = {'task': task, 'reason': '整理', 'allow_unfinished': True}
+            self.ws.mutate('task.archive', body, actor='alice', request_id='archive',
+                           if_version=self.ws.version('task', task),
+                           if_plan=self.ws.plan('task.archive', body, actor='alice')['plan_token'])
+            archived = records.locate_task(self.root, task)[0]
+            self.assertEqual(archived.parent.parent.name, 'archive')
+            self.assertEqual((archived.parent / '证据' / 'README.md').read_bytes(), b'# plain evidence')
+            self.assertEqual(self.ws._link_state()['identity'][archived.resolve().as_posix()], task)
+
     def test_real_obsidian_count_map_and_moved_source(self):
         vault = self.root / 'dmy_vault'
+        vault = vault / '30-项目'
         old, new = vault / 'old', vault / 'new'
         old.mkdir()
         (old / 'README.md').write_text('---\nproject_id: abc\n---\n', encoding='utf-8')
-        cache = {'unresolved': {}, 'resolved': {'old/README.md': {'old/README.md': 2}}}
+        cache = {'unresolved': {}, 'resolved': {'30-项目/old/README.md': {'30-项目/old/README.md': 2}}}
         with patch.object(migration, 'obsidian_eval', return_value='=> ' + json.dumps(cache)):
             before = migration.link_snapshot(self.root)
         old.rename(new)
-        cache['resolved'] = {'new/README.md': {'new/README.md': 2}}
+        cache['resolved'] = {'30-项目/new/README.md': {'30-项目/new/README.md': 2}}
         with patch.object(migration, 'obsidian_eval', return_value='=> ' + json.dumps(cache)):
             after = migration.link_snapshot(self.root)
         self.assertEqual(migration.verify_links(before, after, old, new)['checked_identity'], 1)

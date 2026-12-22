@@ -366,8 +366,8 @@ class Operations:
                 if stage == 'needs_recovery':
                     raise GovernanceError('RECOVERY_REQUIRED', '迁移需人工判定后恢复',
                                           operation_id=operation_id, journal=str(folder))
-                # 其余阶段：可续做，落到下面的 run(journal) 推进。
-                resuming = True
+                # 预检中止后其他写入可能已发生，重试必须重新校验版本和计划。
+                resuming = old['status'] != 'aborted'
             self.settle(exclude_operation=operation_id)
             if not resuming and expected_version is not None and (version is None or version() != expected_version):
                 raise GovernanceError('VERSION_CONFLICT', '记录已变化，请重新查询后提交')
@@ -389,7 +389,8 @@ class Operations:
             try:
                 result = run(journal)
             except Exception:
-                record['status'] = 'failed'
+                # 仅本次新迁移在首条日志之前失败时，能确定尚未触发目录移动。
+                record['status'] = 'aborted' if not resuming and not journal.data['steps'] else 'failed'
                 record['finished_at'] = time.time()
                 save(folder / 'operation.json', record)
                 raise
