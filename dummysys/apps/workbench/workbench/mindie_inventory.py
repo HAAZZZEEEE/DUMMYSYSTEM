@@ -143,28 +143,33 @@ def mindie_inventory(workspace):
 
 
 def login_action(workspace, request):
-    """Re-resolve the exact MA endpoint. A stale view must never open another account."""
-    from .platform_runtime import machine_password
+    """Check the visible registration and match it again in MA before acting."""
+    from .mindie_login import invoke
 
-    if set(request) != {'alias', 'address', 'port', 'user', 'action'}:
+    action = request.get('action')
+    if action not in ('status', 'add', 'show', 'update', 'account') or type(request.get('port')) is not int:
         raise ValueError
-    action = request['action']
-    if action not in ('status', 'add', 'show', 'update') or type(request['port']) is not int:
+    fields = {'alias', 'address', 'port', 'user', 'action'}
+    if action in ('add', 'update'):
+        fields.add('password')
+        value = request.get('password')
+        if not isinstance(value, str) or not 1 <= len(value) <= 4096 or any(c in value for c in '\x00\r\n'):
+            raise ValueError
+    if action == 'account':
+        fields.add('new_user')
+        user = request.get('new_user')
+        if not isinstance(user, str) or not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]{0,127}', user):
+            raise ValueError
+    if set(request) != fields:
         raise ValueError
     data = mindie_inventory(workspace)
     for m in (data or {}).get('machines', []):
         login = m.get('login')
         if not login or m['alias'] != request['alias']:
             continue
-        if (not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._:-]{0,252}', m['address'])
-                or m['address'] != request['address'] or m['port'] != request['port']
+        if (m['address'] != request['address'] or m['port'] != request['port']
                 or login['user'] != request['user']):
             break
-        if action != 'status' and not _login_lock.acquire(blocking=False):
-            raise BlockingIOError
-        try:
-            return machine_password(action, m['address'], m['port'], login['user'])
-        finally:
-            if action != 'status':
-                _login_lock.release()
+        with _login_lock:
+            return invoke(request)
     raise LookupError

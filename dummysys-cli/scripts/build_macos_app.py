@@ -8,21 +8,6 @@ import subprocess
 import sys
 
 
-def build_login_helper(bundle):
-    """Keep Keychain values out of the WebView and the Workbench process."""
-    helper = bundle / 'Contents/Helpers/MachineLogin.app/Contents'
-    (helper / 'MacOS').mkdir(parents=True)
-    (helper / 'Info.plist').write_bytes(plistlib.dumps(dict(
-        CFBundleExecutable='MachineLogin', CFBundleName='MachineLogin',
-        CFBundleDisplayName='DUMMYSYS 机器密码', CFBundlePackageType='APPL',
-        CFBundleIdentifier='org.dummysys.workbench.machinelogin', CFBundleVersion='1',
-        LSUIElement=True, NSHighResolutionCapable=True)))
-    source = Path(__file__).resolve().parents[2] / 'dummysys/apps/workbench/native/MachineLogin.swift'
-    subprocess.run(['/usr/bin/xcrun', 'swiftc', '-swift-version', '5', '-O', str(source),
-                    '-o', str(helper / 'MacOS/MachineLogin')], check=True)
-    subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', str(helper.parent)], check=True)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True, help='New build directory outside the repository')
@@ -77,7 +62,6 @@ def main(argv=None):
         raise RuntimeError('The app bundle is missing pywebview JavaScript assets')
     (bundle / 'Contents/Resources/workbench-config.json').write_text(
         json.dumps({'config': str(args.config)}, ensure_ascii=False), encoding='utf-8')
-    build_login_helper(bundle)
     info_path = bundle / 'Contents/Info.plist'
     info = plistlib.loads(info_path.read_bytes())
     info.update(CFBundleDisplayName='DUMMYSYS', NSHighResolutionCapable=True)

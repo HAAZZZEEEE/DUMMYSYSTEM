@@ -98,7 +98,7 @@ class MindieTests(WebTestBase):
         csrf = self._session()
         path = '/api/v1/mindie/login'
         spec = dict(alias='lab-01', address='192.0.2.1', user='demo', port=22, action='status')
-        with patch('workbench.platform_runtime.machine_password', return_value='saved') as bridge:
+        with patch('workbench.mindie_login.invoke', return_value={'status':'saved'}) as bridge:
             self.assertEqual(self._post(path, spec, csrf).status_code, 409)
             write_json(self.marker, dict(schema_version=1, enabled=True, show_login=True))
             self.assertEqual(self._post(path, spec, 'bad').status_code, 403)
@@ -110,14 +110,38 @@ class MindieTests(WebTestBase):
             entry = mindie_inventory(self.ws)['machines'][0]
             self.assertEqual(entry['login'], dict(user='demo', bound=True))
             self.assertNotIn('PRIVATE', json.dumps(entry))
-            for action in ('status', 'show', 'update', 'add'):
-                result = self._post(path, dict(spec, action=action), csrf)
+            for action in ('status', 'show', 'update', 'add', 'account'):
+                body = dict(spec, action=action)
+                if action in ('add', 'update'):
+                    self.assertEqual(self._post(path, body, csrf).status_code, 400)
+                    for invalid in ('', 'x\r', 'x\n', 'x\x00'):
+                        self.assertEqual(self._post(path, dict(body, password=invalid), csrf).status_code, 400)
+                    body['password'] = 'synthetic-0xr'
+                if action == 'account':
+                    body['new_user'] = 'operator'
+                result = self._post(path, body, csrf)
                 self.assertEqual(result.get_json()['data'], dict(status='saved'))
                 self.assertEqual(result.headers['Cache-Control'], 'no-store')
-                bridge.assert_called_with(action, '192.0.2.1', 22, 'demo')
+                bridge.assert_called_with(body)
             bridge.reset_mock()
             record['tags'].append('needs-review')
             write_json(registry, data)
             self.assertNotIn('login', mindie_inventory(self.ws)['machines'][0])
             self.assertEqual(self._post(path, spec, csrf).status_code, 409)
             bridge.assert_not_called()
+
+    def test_only_show_can_return_a_password(self):
+        from workbench.mindie_login import invoke
+        reply = dict(status='saved', password='SYNTHETIC')
+        with patch('workbench.mindie_login.mindie_python', return_value='ma-runtime'), \
+                patch('workbench.mindie_login.subprocess.run') as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = json.dumps(reply).encode()
+            self.assertEqual(invoke(dict(action='show')), reply)
+            for action in ('add', 'update', 'status'):
+                self.assertEqual(invoke(dict(action=action, password='SYNTHETIC')), dict(status='saved'))
+                self.assertNotIn('SYNTHETIC', str(run.call_args.args))
+                self.assertNotIn('env', run.call_args.kwargs)
+            run.return_value.returncode = 3
+            with self.assertRaises(LookupError):
+                invoke(dict(action='add'))

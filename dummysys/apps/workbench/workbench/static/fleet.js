@@ -127,49 +127,105 @@ function comparison(matches, node, open) {
   return scroll;
 }
 
-function loginControls(m, node, copy) {
+function loginControls(m, node, copy, reload) {
   const block = node('div', 'ma-login');
   const account = node('div', 'ma-login-user');
   const user = button(m.login.user, 'ma-link', () => copy(m.login.user, '已复制账号'), 'copy');
   user.title = '复制 SSH 账号'; user.setAttribute('aria-label', '复制 SSH 账号 ' + m.login.user);
-  account.append(node('span', '', 'SSH 账号'), user);
+  const change = button('修改账号', 'ma-link', () => edit('account'));
+  account.append(node('span', '', 'SSH 账号'), user, change);
   const status = node('span', 'ma-password-state');
   status.setAttribute('role', 'status');
   const actions = node('div', 'ma-login-actions');
-  block.append(account, node('span', 'ma-binding', m.login.bound ? 'MA 认证已绑定' : 'MA 未指定认证'), status, actions);
-  async function run(action) {
-    const saved = action === 'update' || action === 'show';
-    status.textContent = action === 'status' ? '核对密码…' : '请在本机窗口完成操作';
+  const fields = node('div', 'ma-login-fields');
+  block.append(account, node('span', 'ma-binding', m.login.bound ? 'MA 认证已绑定' : 'MA 未指定认证'), status, actions, fields);
+  let saved = false, timer;
+  const {alias, address, port} = m;
+  const send = (action, data = {}) => api('mindie/login', {
+    body: {alias, address, port, user: m.login.user, action, ...data}
+  });
+  function clear() {
+    clearTimeout(timer);
+    for (const input of fields.querySelectorAll('input')) input.value = '';
+    fields.replaceChildren();
     actions.replaceChildren();
-    try {
-      const {alias, address, port} = m;
-      const result = await api('mindie/login', {body: {alias, address, port, user: m.login.user, action}});
-      if (!block.isConnected) return;
-      if (result.status === 'unsupported') {
-        status.textContent = '密码管理需使用 macOS 应用版';
-        return;
-      }
-      const exists = result.status === 'saved' || (result.status === 'cancelled' && saved);
-      status.textContent = exists ? '密码  ••••••••' : '密码未保存';
-      if (result.status === 'cancelled') status.textContent += ' · 已取消';
-      const edit = button(exists ? '更新密码' : '保存密码', 'ma-link', () => run(exists ? 'update' : 'add'));
-      edit.title = '仅保存至本机钥匙串，不修改远程账号';
-      if (exists) {
-        const reveal = button('查看密码', 'ma-link', () => run('show'));
-        reveal.title = '通过本机身份验证后在独立窗口显示 20 秒';
-        actions.append(reveal);
-      }
-      actions.append(edit);
-    } catch (error) {
-      status.textContent = error.message;
-      actions.append(button('重试', 'ma-link', () => run('status')));
-    }
+    change.disabled = true;
   }
-  void run('status');
+  function render(message) {
+    clear();
+    change.disabled = false;
+    status.textContent = message || (saved ? '密码  ••••••••' : '密码未保存');
+    if (saved) actions.append(button('查看密码', 'ma-link', reveal));
+    actions.append(button(saved ? '修改密码' : '保存密码', 'ma-link', () => edit(saved ? 'update' : 'add')));
+  }
+  function failed(error) {
+    if (!block.isConnected) return;
+    clear(); status.textContent = error.message;
+    actions.append(button('重试', 'ma-link', check));
+  }
+  async function check() {
+    clear(); status.textContent = '读取 MA…';
+    try {
+      const response = await send('status');
+      if (!block.isConnected) return;
+      saved = response.status === 'saved';
+      render();
+    } catch (error) { failed(error); }
+  }
+  async function reveal() {
+    clear(); status.textContent = '正在读取…';
+    try {
+      const result = await send('show');
+      if (!block.isConnected || block.closest('[hidden]') || document.hidden) { render(); return; }
+      const value = node('input', 'ma-login-input');
+      value.readOnly = true; value.autocomplete = 'off'; value.spellcheck = false;
+      value.setAttribute('aria-label', '当前机器密码');
+      value.value = result.password;
+      status.textContent = 'MA 已保存';
+      fields.append(value, button('隐藏密码', 'ma-link', () => render()));
+      timer = setTimeout(() => render(), 30000);
+      value.focus(); value.select();
+    } catch (error) { failed(error); }
+  }
+  function edit(action) {
+    clear();
+    const isUser = action === 'account';
+    status.textContent = isUser ? '修改 SSH 账号' : '只更新本机 MA';
+    const input = node('input', 'ma-login-input');
+    input.type = isUser ? 'text' : 'password';
+    input.autocomplete = isUser ? 'off' : 'new-password';
+    input.spellcheck = false;
+    input.maxLength = isUser ? 128 : 4096;
+    input.placeholder = isUser ? '新的 SSH 账号' : '输入系统登录密码';
+    input.setAttribute('aria-label', input.placeholder);
+    if (isUser) input.value = m.login.user;
+    const save = button('保存到 MA', 'ma-link', async () => {
+      if (!input.value || (isUser && input.value === m.login.user)) { input.focus(); return; }
+      save.disabled = cancel.disabled = input.disabled = true;
+      status.textContent = '保存中…';
+      try {
+        await send(action, isUser ? {new_user:input.value} : {password:input.value});
+        input.value = '';
+        if (isUser) { clear(); await reload(); return; }
+        saved = true; render('密码已保存');
+      } catch (error) { input.value = ''; failed(error); }
+    });
+    const cancel = button('取消', 'ma-link', () => render());
+    input.onkeydown = e => {
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        (e.key === 'Escape' ? cancel : save).click();
+      }
+    };
+    fields.append(input, save, cancel);
+    if (isUser) fields.append(node('small', '', '切换账号不会改动服务器。旧密码仍归原账号，原账号的认证绑定会解除。'));
+    input.focus(); input.select();
+  }
+  void check();
   return block;
 }
 
-function machinePanel(m, state, node) {
+function machinePanel(m, state, node, reload) {
   const panel = node('article', 'ma-info');
   panel.setAttribute('aria-label', '机器详情');
   const line = node('div', 'ma-line ma-title');
@@ -200,7 +256,7 @@ function machinePanel(m, state, node) {
   source.append(icon('clock'), m.checked ? stamp(m.checked) + ' · ' + describe(m) : '尚无 MA 探测记录');
   if (m.reachable === false || m.devices.some(warned)) source.classList.add('ma-warning');
   panel.append(line, address, source);
-  if (m.login && !pending(m)) panel.append(loginControls(m, node, copy));
+  if (m.login && !pending(m)) panel.append(loginControls(m, node, copy, reload));
   if (pending(m)) {
     panel.append(node('p', 'ov-notice', '此地址尚需核对，暂不用于自动选机或探测。'));
   } else if (m.devices.length) plot(panel, m, state, node);
@@ -342,7 +398,7 @@ export function renderFleet(host, data, state, node, reload) {
       if (state.alias !== machine.alias) state.device = null;
       state.alias = machine.alias;
       for (const b of list.children) b.setAttribute('aria-pressed', String(b.dataset.alias === machine.alias));
-      detail.replaceChildren(machinePanel(machine, state, node));
+      detail.replaceChildren(machinePanel(machine, state, node, reload));
     }
     for (const m of matches) {
       const b = button('', 'ma-host', () => choose(m));

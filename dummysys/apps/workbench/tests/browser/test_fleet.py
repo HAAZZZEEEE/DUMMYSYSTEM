@@ -52,15 +52,15 @@ class FleetBrowserTests(BrowserCase):
 
     def test_viewports(self):
         self.page.screenshot(path=str(self.output / 'ma-light.png'))
-        self.panel.screenshot(path=str(self.output / 'ma-panel.png'))
+        self.page.screenshot(clip=self.panel.bounding_box(), path=str(self.output / 'ma-panel.png'))
         self.page.get_by_role('button', name='设置', exact=True).click()
         self.page.get_by_role('radio', name='深色', exact=True).click()
         self.page.get_by_role('button', name='关闭设置', exact=True).click()
         expect(self.page.locator('html')).to_have_attribute('data-theme', 'dark')
-        self.panel.screenshot(path=str(self.output / 'ma-dark.png'))
+        self.page.screenshot(clip=self.panel.bounding_box(), path=str(self.output / 'ma-dark.png'))
         for width in (1800, 1160, 740, 420):
             self.page.set_viewport_size(dict(width=width, height=950))
-            self.panel.screenshot(path=str(self.output / f'ma-{width}.png'))
+            self.page.screenshot(clip=self.panel.bounding_box(), path=str(self.output / f'ma-{width}.png'))
             self.assertTrue(self.panel.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1'), width)
         self.panel.locator('.ma-host').last.focus()
         self.page.keyboard.press('Enter')
@@ -105,7 +105,7 @@ class FleetBrowserTests(BrowserCase):
         expect(p.locator('.ma-info')).to_contain_text('暂不用于自动选机或探测')
         expect(p.get_by_role('button', name='复制检查请求')).to_have_count(0)
 
-    def test_login_mask_and_native_actions(self):
+    def test_login_mask_edit_and_reveal(self):
         from json import loads
 
         registry = self.files[0]
@@ -114,23 +114,34 @@ class FleetBrowserTests(BrowserCase):
         write_json(registry, data)
         write_json(self.ws / 'runtime/servers/mindie.json', dict(schema_version=1, enabled=True, show_login=True))
         p = self.panel
-        with patch('workbench.platform_runtime.machine_password', return_value='empty') as bridge:
+        with patch('workbench.mindie_login.invoke', return_value=dict(status='empty')) as bridge:
             p.get_by_role('button', name='刷新快照').click()
             expect(p.locator('.ma-login')).to_contain_text('密码未保存')
             expect(p.locator('.ma-login')).to_contain_text('demo')
-            bridge.return_value = 'saved'
             p.get_by_role('button', name='保存密码').click()
-            expect(p.locator('.ma-login')).to_contain_text('••••••••')
-            bridge.assert_called_with('add', '192.0.2.1', 22, 'demo')
-            bridge.return_value = 'cancelled'
-            p.get_by_role('button', name='查看密码').click()
-            expect(p.locator('.ma-login')).to_contain_text('已取消')
-            bridge.assert_called_with('show', '192.0.2.1', 22, 'demo')
-            bridge.return_value = 'saved'
-            p.get_by_role('button', name='更新密码').click()
-            expect(p.locator('.ma-login')).not_to_contain_text('已取消')
-            bridge.assert_called_with('update', '192.0.2.1', 22, 'demo')
+            p.get_by_label('输入系统登录密码').fill('SYNTHETIC')
+            bridge.return_value = dict(status='saved')
+            p.get_by_role('button', name='保存到 MA').click()
+            expect(p.locator('.ma-login')).to_contain_text('密码已保存')
+            self.assertEqual(bridge.call_args.args[0]['action'], 'add')
+            self.assertEqual(bridge.call_args.args[0]['password'], 'SYNTHETIC')
             expect(p.locator('input[type=password]')).to_have_count(0)
+            bridge.return_value = dict(status='saved', password='SYNTHETIC')
+            p.get_by_role('button', name='查看密码').click()
+            expect(p.get_by_label('当前机器密码')).to_have_value('SYNTHETIC')
+            self.assertEqual(bridge.call_args.args[0]['action'], 'show')
+            p.get_by_role('button', name='隐藏密码').click()
+            expect(p.get_by_label('当前机器密码')).to_have_count(0)
+            p.get_by_role('button', name='修改密码').click()
+            expect(p.get_by_label('输入系统登录密码')).to_have_value('')
+            bridge.return_value = dict(status='saved')
+            p.get_by_label('输入系统登录密码').fill('CHANGED')
+            p.get_by_role('button', name='保存到 MA').click()
+            expect(p.locator('.ma-login')).to_contain_text('密码已保存')
+            self.assertEqual(bridge.call_args.args[0]['action'], 'update')
+            p.get_by_role('button', name='修改账号').click()
+            expect(p.get_by_label('新的 SSH 账号')).to_have_value('demo')
+            p.get_by_role('button', name='取消', exact=True).click()
             self.page.screenshot(path=str(self.output / 'ma-login.png'))
             p.get_by_role('button', name='待核 1').click()
             expect(p.locator('.ma-login')).to_have_count(0)

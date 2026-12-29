@@ -41,30 +41,16 @@ def mindie_files():
     return config.expanduser() / 'machines.json', Path(data).expanduser() / 'state' / 'probe_cache.json'
 
 
-def machine_password(action, address, port, user):
-    """Only metadata crosses the native boundary. Never start an external command from PATH."""
+def mindie_python():
+    """Use the runtime selected by MA's installer, never one specified by a client."""
     import json
-    from pathlib import Path
-    import subprocess
+    import re
 
-    if sys.platform != 'darwin' or not getattr(sys, 'frozen', False):
-        return 'unsupported'
-    helper = Path(sys.executable).resolve().parents[1] / 'Helpers/MachineLogin.app/Contents/MacOS/MachineLogin'
-    if not helper.is_file():
-        return 'unsupported'
-    payload = json.dumps([dict(address=address, port=port, user=user)]).encode()
-    try:
-        rc = subprocess.run([str(helper), action], input=payload,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            timeout=5 if action == 'status' else 150).returncode
-    except subprocess.TimeoutExpired:
-        raise OSError from None
-    if rc == 0:
-        return 'saved'
-    if rc == 2 and action == 'status':
-        return 'empty'
-    if rc == 3:
-        return 'cancelled'
-    if rc == 5:
-        raise LookupError
-    raise OSError
+    _, cache = mindie_files()
+    root = cache.parents[1] / 'runtime'
+    manifest = json.loads((root / 'pointers.json').read_text(encoding='utf-8-sig'))
+    slot = manifest.get('current') if isinstance(manifest, dict) else None
+    if not isinstance(slot, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', slot):
+        raise OSError
+    exe = 'Scripts/python.exe' if sys.platform == 'win32' else 'bin/python'
+    return root / 'runtimes' / slot / '.venv' / exe
