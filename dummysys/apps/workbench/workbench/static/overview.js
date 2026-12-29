@@ -1,3 +1,4 @@
+import { renderFleet } from './fleet.js';
 import { renderInventory } from './server-inventory.js';
 import { measure } from './diagnostics.js';
 import { api, isConnectionError } from './api.js';
@@ -38,7 +39,7 @@ export function createOverview(nav, session, flash, refresh) {
   const host = document.getElementById('overview');
   let version = 0, controller, lastGeneration = -1;
   let filter = 'all', data;
-  const serverState = {tags: []};
+  const serverState = {tags: []}, fleetState = {};
   function projectCard(project, index) {
     const card = node('button', 'ov-project');
     card.type = 'button';
@@ -89,11 +90,20 @@ export function createOverview(nav, session, flash, refresh) {
     const inventory = data.server_inventory;
     const servers = node('section', 'ov-panel ov-servers');
     servers.setAttribute('aria-label', '服务器档案');
-    servers.append(heading('服务器', '服务器档案', `${inventory?.servers?.length || 0} 条登记`));
-    if (!inventory?.available) servers.append(node('p', 'ov-notice', inventory?.message || '服务器档案暂不可用'));
-    else if (!inventory.servers.length) servers.append(node('p', 'ov-empty', '尚未登记服务器。'));
-    else {
-      renderInventory(servers, inventory, serverState, node);
+    if (data.mindie) {
+      servers.classList.add('ma-fleet');
+      renderFleet(servers, data.mindie, fleetState, node, load);
+    }
+    if (!data.mindie || !inventory?.available || inventory.servers.length) {
+      const target = data.mindie ? node('details', 'ma-legacy') : servers;
+      if (data.mindie) {
+        target.append(node('summary', '', '本机服务器档案'));
+        servers.append(target);
+      }
+      target.append(heading('服务器', '服务器档案', `${inventory?.servers?.length || 0} 条登记`));
+      if (!inventory?.available) target.append(node('p', 'ov-notice', inventory?.message || '服务器档案暂不可用'));
+      else if (!inventory.servers.length) target.append(node('p', 'ov-empty', '尚未登记服务器。'));
+      else renderInventory(target, inventory, serverState, node);
     }
     host.append(servers);
     const storagePanel = node('section', 'ov-panel ov-storage');

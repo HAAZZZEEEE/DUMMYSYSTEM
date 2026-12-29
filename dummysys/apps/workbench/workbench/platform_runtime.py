@@ -22,3 +22,20 @@ else:
 
 def create_opener(config) -> Opener:
     return PlatformOpener(config)
+
+
+def mindie_files():
+    """Resolve MA's two local data files without starting MA or opening a connection."""
+    import os
+    from pathlib import Path
+
+    home = Path.home()
+    config = Path(os.environ.get('MINDIE_CONFIG_HOME') or home / '.mindie')
+    data = os.environ.get('MINDIE_DATA_HOME')
+    if not data:
+        if sys.platform == 'win32':
+            base = os.environ.get('LOCALAPPDATA') or home / 'AppData' / 'Local'
+        else:
+            base = os.environ.get('XDG_DATA_HOME') or home / '.local' / 'share'
+        data = Path(base) / 'mindie-agent'
+    return config.expanduser() / 'machines.json', Path(data).expanduser() / 'state' / 'probe_cache.json'

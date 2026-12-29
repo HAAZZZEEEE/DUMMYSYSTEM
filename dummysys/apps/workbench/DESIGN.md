@@ -176,3 +176,9 @@ Check the implementation and rendered result when documenting a rule; unselected
 proposals do not replace the current specification.
 
 服务器档案默认进入日常开发，旧清单无范围标签时回退全部。操盘手按设备折叠，默认包含未经核验的端点。标签按交集筛选，筛选变化清空勾选，保存视图只保留标签规则。标签编辑和新增视图使用会话、CSRF 和文件版本校验。
+
+### MA 本机快照
+
+工作区 `servers/mindie.json` 开关位于 runtime 下，默认关闭。认证后的 overview 响应通过 `mindie` 返回白名单字段。后端只读 MA v2 主表和探测缓存，按别名、规范 ID 中的端口和采样时间检查快照。主表不可读时局部提示，缓存不可读时回退主表。不回传登录账号、凭据、挂载路径、进程或命令输出。工作台不复制登记、不启动探测、不写回 MA。
+
+面板复用服务器档案的显隐偏好。筛选、详情和多机对比共享会话内选择，刷新后复用仍有效的条件。窄面板将主机列表转为横向，逐卡图按可用宽度换行。告警同时使用文字和颜色，缺失用量用斜纹和横线表示。

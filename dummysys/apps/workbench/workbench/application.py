@@ -163,10 +163,12 @@ class Application:
 
     # ---- 治理读写（一律经 dmy 子进程，不直写记录） ----
     def overview(self) -> dict:
+        from .mindie_inventory import mindie_inventory
         from .overview import build_overview
         from .servers import server_inventory
         result = build_overview(self.catalog, lambda: self._ptr_read(['stats']))
         result['server_inventory'] = server_inventory(self.catalog.workspace_root)
+        result['mindie'] = mindie_inventory(self.catalog.workspace_root)
         return result
 
     def ptr_surface(self) -> dict:
