@@ -1,4 +1,5 @@
 // MA retains ownership of machines, authorization and leases. This view only reads local snapshots.
+import { api } from './api.js';
 import { icon } from './icons.js';
 
 const priority = 'long-term-preferred';
@@ -126,6 +127,48 @@ function comparison(matches, node, open) {
   return scroll;
 }
 
+function loginControls(m, node, copy) {
+  const block = node('div', 'ma-login');
+  const account = node('div', 'ma-login-user');
+  const user = button(m.login.user, 'ma-link', () => copy(m.login.user, '已复制账号'), 'copy');
+  user.title = '复制 SSH 账号'; user.setAttribute('aria-label', '复制 SSH 账号 ' + m.login.user);
+  account.append(node('span', '', 'SSH 账号'), user);
+  const status = node('span', 'ma-password-state');
+  status.setAttribute('role', 'status');
+  const actions = node('div', 'ma-login-actions');
+  block.append(account, node('span', 'ma-binding', m.login.bound ? 'MA 认证已绑定' : 'MA 未指定认证'), status, actions);
+  async function run(action) {
+    const saved = action === 'update' || action === 'show';
+    status.textContent = action === 'status' ? '核对密码…' : '请在本机窗口完成操作';
+    actions.replaceChildren();
+    try {
+      const {alias, address, port} = m;
+      const result = await api('mindie/login', {body: {alias, address, port, user: m.login.user, action}});
+      if (!block.isConnected) return;
+      if (result.status === 'unsupported') {
+        status.textContent = '密码管理需使用 macOS 应用版';
+        return;
+      }
+      const exists = result.status === 'saved' || (result.status === 'cancelled' && saved);
+      status.textContent = exists ? '密码  ••••••••' : '密码未保存';
+      if (result.status === 'cancelled') status.textContent += ' · 已取消';
+      const edit = button(exists ? '更新密码' : '保存密码', 'ma-link', () => run(exists ? 'update' : 'add'));
+      edit.title = '仅保存至本机钥匙串，不修改远程账号';
+      if (exists) {
+        const reveal = button('查看密码', 'ma-link', () => run('show'));
+        reveal.title = '通过本机身份验证后在独立窗口显示 20 秒';
+        actions.append(reveal);
+      }
+      actions.append(edit);
+    } catch (error) {
+      status.textContent = error.message;
+      actions.append(button('重试', 'ma-link', () => run('status')));
+    }
+  }
+  void run('status');
+  return block;
+}
+
 function machinePanel(m, state, node) {
   const panel = node('article', 'ma-info');
   panel.setAttribute('aria-label', '机器详情');
@@ -157,6 +200,7 @@ function machinePanel(m, state, node) {
   source.append(icon('clock'), m.checked ? stamp(m.checked) + ' · ' + describe(m) : '尚无 MA 探测记录');
   if (m.reachable === false || m.devices.some(warned)) source.classList.add('ma-warning');
   panel.append(line, address, source);
+  if (m.login && !pending(m)) panel.append(loginControls(m, node, copy));
   if (pending(m)) {
     panel.append(node('p', 'ov-notice', '此地址尚需核对，暂不用于自动选机或探测。'));
   } else if (m.devices.length) plot(panel, m, state, node);

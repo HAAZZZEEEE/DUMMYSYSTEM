@@ -117,3 +117,12 @@
   .ma-chart { grid-template-columns: repeat(8,minmax(0,1fr)); }
   .ma-bar { height: 50px; }
 }
+.ma-login, .ma-login-user, .ma-login-actions { display: flex; align-items: center; gap: 5px 12px; flex-wrap: wrap; }
+.ma-login { font-size: 11px; line-height: 1.5; margin: 12px 0 4px; padding: 8px 12px;
+  border: 1px solid var(--ma-line); border-radius: 10px; color: var(--ma-sub); }
+.ma-login .ma-link { font-size: 12px; overflow-wrap: anywhere; }
+.ma-login-user { gap: 7px; min-width: 0; }
+.ma-login-user .ma-link { font-weight: 600; }
+.ma-login .type-icon { width: 12px; height: 12px; }
+.ma-login-actions { margin-inline-start: auto; }
+.ma-password-state { color: var(--ink); overflow-wrap: anywhere; }

@@ -3,9 +3,13 @@ from datetime import datetime, timezone
 import json
 import math
 import re
+import threading
 
 from dummysys_core import locations
 from .platform_runtime import mindie_files
+
+
+_login_lock = threading.Lock()
 
 
 def _read(path, limit):
@@ -125,9 +129,42 @@ def mindie_inventory(workspace):
         try:
             if not isinstance(record, dict):
                 raise ValueError
-            rows.append(_machine(alias, record, entries.get(alias)))
+            row = _machine(alias, record, entries.get(alias))
+            if settings.get('show_login') is True and 'needs-review' not in row['tags']:
+                user = record.get('ssh_user')
+                if isinstance(user, str) and re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]{0,127}', user):
+                    row['login'] = dict(user=user, bound=bool(record.get('auth_ref') or record.get('identity_file')))
+            rows.append(row)
         except ValueError:
             continue
     if len(records) != len(rows):
         warnings.append(f'已跳过 {len(records) - len(rows)} 条无效登记。')
     return dict(machines=rows, warning=' '.join(warnings))
+
+
+def login_action(workspace, request):
+    """Re-resolve the exact MA endpoint. A stale view must never open another account."""
+    from .platform_runtime import machine_password
+
+    if set(request) != {'alias', 'address', 'port', 'user', 'action'}:
+        raise ValueError
+    action = request['action']
+    if action not in ('status', 'add', 'show', 'update') or type(request['port']) is not int:
+        raise ValueError
+    data = mindie_inventory(workspace)
+    for m in (data or {}).get('machines', []):
+        login = m.get('login')
+        if not login or m['alias'] != request['alias']:
+            continue
+        if (not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._:-]{0,252}', m['address'])
+                or m['address'] != request['address'] or m['port'] != request['port']
+                or login['user'] != request['user']):
+            break
+        if action != 'status' and not _login_lock.acquire(blocking=False):
+            raise BlockingIOError
+        try:
+            return machine_password(action, m['address'], m['port'], login['user'])
+        finally:
+            if action != 'status':
+                _login_lock.release()
+    raise LookupError

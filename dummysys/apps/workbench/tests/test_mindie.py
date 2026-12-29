@@ -87,3 +87,37 @@ class MindieTests(WebTestBase):
         self.assertTrue(result['warning'])
         self.assertEqual(len(result['machines']), 5)
         self.assertTrue(all(not row['devices'] for row in result['machines'][:2]))
+
+    def test_login_is_opt_in_and_only_uses_current_registered_target(self):
+        self.enable()
+        registry, _ = self.files
+        data = json.loads(registry.read_text())
+        record = data['machines']['lab-01']
+        record['ssh_user'] = 'demo'
+        write_json(registry, data)
+        csrf = self._session()
+        path = '/api/v1/mindie/login'
+        spec = dict(alias='lab-01', address='192.0.2.1', user='demo', port=22, action='status')
+        with patch('workbench.platform_runtime.machine_password', return_value='saved') as bridge:
+            self.assertEqual(self._post(path, spec, csrf).status_code, 409)
+            write_json(self.marker, dict(schema_version=1, enabled=True, show_login=True))
+            self.assertEqual(self._post(path, spec, 'bad').status_code, 403)
+            for bad in (dict(action='read'), dict(port=True), dict(password='PRIVATE')):
+                self.assertEqual(self._post(path, dict(spec, **bad), csrf).status_code, 400)
+            for changed in (dict(address='192.0.2.3'), dict(user='admin'), dict(port=2222), dict(alias='other')):
+                self.assertEqual(self._post(path, dict(spec, **changed), csrf).status_code, 409)
+            bridge.assert_not_called()
+            entry = mindie_inventory(self.ws)['machines'][0]
+            self.assertEqual(entry['login'], dict(user='demo', bound=True))
+            self.assertNotIn('PRIVATE', json.dumps(entry))
+            for action in ('status', 'show', 'update', 'add'):
+                result = self._post(path, dict(spec, action=action), csrf)
+                self.assertEqual(result.get_json()['data'], dict(status='saved'))
+                self.assertEqual(result.headers['Cache-Control'], 'no-store')
+                bridge.assert_called_with(action, '192.0.2.1', 22, 'demo')
+            bridge.reset_mock()
+            record['tags'].append('needs-review')
+            write_json(registry, data)
+            self.assertNotIn('login', mindie_inventory(self.ws)['machines'][0])
+            self.assertEqual(self._post(path, spec, csrf).status_code, 409)
+            bridge.assert_not_called()

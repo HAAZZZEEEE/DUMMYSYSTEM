@@ -39,3 +39,32 @@ def mindie_files():
             base = os.environ.get('XDG_DATA_HOME') or home / '.local' / 'share'
         data = Path(base) / 'mindie-agent'
     return config.expanduser() / 'machines.json', Path(data).expanduser() / 'state' / 'probe_cache.json'
+
+
+def machine_password(action, address, port, user):
+    """Only metadata crosses the native boundary. Never start an external command from PATH."""
+    import json
+    from pathlib import Path
+    import subprocess
+
+    if sys.platform != 'darwin' or not getattr(sys, 'frozen', False):
+        return 'unsupported'
+    helper = Path(sys.executable).resolve().parents[1] / 'Helpers/MachineLogin.app/Contents/MacOS/MachineLogin'
+    if not helper.is_file():
+        return 'unsupported'
+    payload = json.dumps([dict(address=address, port=port, user=user)]).encode()
+    try:
+        rc = subprocess.run([str(helper), action], input=payload,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=5 if action == 'status' else 150).returncode
+    except subprocess.TimeoutExpired:
+        raise OSError from None
+    if rc == 0:
+        return 'saved'
+    if rc == 2 and action == 'status':
+        return 'empty'
+    if rc == 3:
+        return 'cancelled'
+    if rc == 5:
+        raise LookupError
+    raise OSError

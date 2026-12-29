@@ -157,6 +157,21 @@ def create_app(application: Application, instance: dict, token_provider=None,
             return failure('INVALID_REQUEST', '请检查标签、端点、视图名称和筛选条件。', 400)
         return result(server_inventory(workspace))
 
+    @app.post('/api/v1/mindie/login')
+    def machine_login():
+        from .mindie_inventory import login_action
+        try:
+            status = login_action(application.catalog.workspace_root, body())
+        except ValueError:
+            return failure('INVALID_REQUEST', '请使用已登记的机器和账号。', 400)
+        except LookupError:
+            return failure('CONFLICT', '登记已变化或未启用账号，请刷新快照。', 409)
+        except BlockingIOError:
+            return failure('CONFLICT', '请先完成已打开的密码操作。', 409)
+        except OSError:
+            return failure('UNAVAILABLE', '本机钥匙串不可用或操作失败，请检查权限后重试。', 503)
+        return result(dict(status=status))
+
     @app.get('/api/v1/overview')
     def overview():
         return result(application.overview())

@@ -104,3 +104,33 @@ class FleetBrowserTests(BrowserCase):
         expect(p.locator('.ma-host')).to_have_count(1)
         expect(p.locator('.ma-info')).to_contain_text('暂不用于自动选机或探测')
         expect(p.get_by_role('button', name='复制检查请求')).to_have_count(0)
+
+    def test_login_mask_and_native_actions(self):
+        from json import loads
+
+        registry = self.files[0]
+        data = loads(registry.read_text())
+        data['machines']['lab-01']['ssh_user'] = 'demo'
+        write_json(registry, data)
+        write_json(self.ws / 'runtime/servers/mindie.json', dict(schema_version=1, enabled=True, show_login=True))
+        p = self.panel
+        with patch('workbench.platform_runtime.machine_password', return_value='empty') as bridge:
+            p.get_by_role('button', name='刷新快照').click()
+            expect(p.locator('.ma-login')).to_contain_text('密码未保存')
+            expect(p.locator('.ma-login')).to_contain_text('demo')
+            bridge.return_value = 'saved'
+            p.get_by_role('button', name='保存密码').click()
+            expect(p.locator('.ma-login')).to_contain_text('••••••••')
+            bridge.assert_called_with('add', '192.0.2.1', 22, 'demo')
+            bridge.return_value = 'cancelled'
+            p.get_by_role('button', name='查看密码').click()
+            expect(p.locator('.ma-login')).to_contain_text('已取消')
+            bridge.assert_called_with('show', '192.0.2.1', 22, 'demo')
+            bridge.return_value = 'saved'
+            p.get_by_role('button', name='更新密码').click()
+            expect(p.locator('.ma-login')).not_to_contain_text('已取消')
+            bridge.assert_called_with('update', '192.0.2.1', 22, 'demo')
+            expect(p.locator('input[type=password]')).to_have_count(0)
+            self.page.screenshot(path=str(self.output / 'ma-login.png'))
+            p.get_by_role('button', name='待核 1').click()
+            expect(p.locator('.ma-login')).to_have_count(0)
